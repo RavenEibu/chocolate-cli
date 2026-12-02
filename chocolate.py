@@ -81,6 +81,13 @@ PLUS = Model("plus", "FootCtrlPlus", "M-VAVE Chocolate Plus (FootCtrlPlus)", 236
 INTERFACES = {"expression": 0, "trs-midi": 1}
 MODELS = {m.id_name: m for m in (CHOCOLATE, PLUS)}
 MODE_ADDR = 0
+# Bug do firmware (Plus, 2026-12-01; ver PROTOCOLO.md): a RAM recebe a gravação inteira, mas na
+# flash só uma página de 256 bytes *parcial* é apagada antes de ser regravada; uma página inteira
+# alinhada é gravada sem apagar (resultado = antigo AND novo), e o erro só aparece ao religar.
+# Por isso nenhuma gravação atravessa fronteira de página nem começa alinhada com mais de 1 byte.
+FLASH_PAGE = 256
+WRITE_PAUSE = 0.2          # s entre gravações (opção --pausa)
+SETTLE = 2.0               # s de espera depois da última gravação
 
 
 # ---------------------------------------------------------------- dispositivo
@@ -460,12 +467,28 @@ def regions(model):
     return [model.codes_region] + [(model.rec_addr(g, p), model.rec_len) for g, p in records(model)]
 
 
+def split_pages(addr, data):
+    """Divide uma gravação em pedaços dentro de uma única página de FLASH_PAGE bytes, nenhum
+    cobrindo a página inteira: um pedaço que começaria no início da página vira 1 byte (que é
+    gravado por último) + o resto da página."""
+    out, first = [], []
+    while data:
+        n = min(len(data), FLASH_PAGE - addr % FLASH_PAGE)
+        if addr % FLASH_PAGE == 0 and n > 1:
+            first.append((addr, data[:1]))
+            addr, data, n = addr + 1, data[1:], n - 1
+        out.append((addr, data[:n]))
+        addr, data = addr + n, data[n:]
+    return out + first
+
+
 def plan_writes(model, old, new):
-    """Lista (addr, dados) das gravações necessárias, na granularidade usada pelo app."""
+    """Lista (addr, dados) das gravações necessárias: as regiões que o app grava inteiras,
+    divididas nas fronteiras de página da flash."""
     writes = [(a, new[a:a + 1]) for a in single_bytes(model) if old[a] != new[a]]
     for a, n in regions(model):
         if old[a:a + n] != new[a:a + n]:
-            writes.append((a, new[a:a + n]))
+            writes += split_pages(a, new[a:a + n])
     return writes
 
 
@@ -488,7 +511,7 @@ def save_backup(model, mem, path=None):
     return path
 
 
-def do_writes(dev, old, new):
+def do_writes(dev, old, new, pause=WRITE_PAUSE):
     model = dev.model
     writes = plan_writes(model, old, new)
     if not writes:
@@ -496,13 +519,22 @@ def do_writes(dev, old, new):
         return
     bk = save_backup(model, old)
     print(f"Backup da configuração anterior: {bk}")
-    for addr, data in writes:
-        print(f"Gravando {describe(model, addr)}...")
+    last = None
+    for k, (addr, data) in enumerate(writes):
+        if k:
+            time.sleep(pause)
+        what = describe(model, addr)
+        if what != last:
+            print(f"Gravando {what}...", flush=True)
+            last = what
         dev.write_mem(addr, data)
+    print(f"Aguardando {SETTLE:.0f} s para a pedaleira salvar na memória permanente...", flush=True)
+    time.sleep(SETTLE)
     if dev.read_all() != new:
         raise Erro(f"a releitura não confere com o que foi gravado. Restaure com: "
                    f"{Path(sys.argv[0]).name} restore {bk}")
-    print("Gravado e conferido.")
+    print("Gravado e conferido. Para confirmar que ficou salvo: desligue e ligue a pedaleira e rode o\n"
+          "mesmo 'write' de novo; ele deve responder 'Nada a gravar'.")
 
 
 # ------------------------------------------------------------------- comandos
@@ -536,7 +568,7 @@ def cmd_write(args):
             print("Prévia da configuração resultante:\n")
             print(to_toml(model, new))
             return
-        do_writes(dev, old, new)
+        do_writes(dev, old, new, args.pausa)
     finally:
         dev.close()
 
@@ -554,7 +586,7 @@ def cmd_restore(args):
             new[a] = backup[a]
         for a, n in regions(model):
             new[a:a + n] = backup[a:a + n]
-        do_writes(dev, old, new)
+        do_writes(dev, old, new, args.pausa)
     finally:
         dev.close()
 
@@ -566,12 +598,16 @@ def main():
     p = sub.add_parser("write", help="grava a configuração de um arquivo TOML")
     p.add_argument("arquivo")
     p.add_argument("-n", "--dry-run", action="store_true", help="só mostra o que mudaria")
+    p.add_argument("--pausa", type=float, default=WRITE_PAUSE, metavar="S",
+                   help=f"segundos entre gravações (padrão {WRITE_PAUSE})")
     p.set_defaults(fn=cmd_write)
     p = sub.add_parser("backup", help="salva a memória inteira da pedaleira")
     p.add_argument("arquivo", nargs="?")
     p.set_defaults(fn=cmd_backup)
     p = sub.add_parser("restore", help="regrava a parte do escopo a partir de um backup")
     p.add_argument("arquivo")
+    p.add_argument("--pausa", type=float, default=WRITE_PAUSE, metavar="S",
+                   help=f"segundos entre gravações (padrão {WRITE_PAUSE})")
     p.set_defaults(fn=cmd_restore)
     args = ap.parse_args()
     try:

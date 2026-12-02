@@ -26,6 +26,16 @@ o texto `FootCtrl_051` / `FootCtrlPlus_013` (modelo_firmware). As duas usam o me
 O app lê a memória em blocos de até 1009 bytes, repetindo a leitura a cada ~1 s enquanto está
 aberto, e grava 1 byte (ajustes) ou um registro de pedal inteiro por vez.
 
+**Persistência (Plus, 2026-12-01) — bug do firmware:** a gravação (`09`) vai inteira para a RAM
+(ACK e releitura conferem), mas na flash cada página de 256 bytes (endereço % 256 == 0) tocada
+por uma gravação só é apagada antes de regravar se a gravação a cobrir **parcialmente**. Página
+inteira alinhada é programada sem apagar: depois de religar, cada byte vale `antigo AND novo`
+(bits só vão de 1 para 0). Isso vale também para um registro de 417 bytes (a página inteira no meio
+dele) e, portanto, também para o Midi Suite. Contorno: nenhum pedaço atravessa fronteira de página nem
+cobre a página inteira; o byte 0 de uma página vai numa gravação de 1 byte. Contorno confirmado no aparelho
+(2026-12-01). O app tem ainda um botão
+Save na Plus (`save0Packet`), não capturado.
+
 ## Chocolate: memória (1858 bytes, blocos de 1009 + 849)
 
 | Endereço | Conteúdo |

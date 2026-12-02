@@ -79,4 +79,15 @@ Formato: `exemplo.toml` (Chocolate) e `exemplo-plus.toml` (Plus), ambos = estado
   foi conferida (nenhum resto a partir de 86).
 - [ ] Interface/polarity/codes: implementado e testado offline; falta write real e conferir no app
   que, na Plus, as linhas da lista passam a ser numeradas a partir de 1.
+- 2026-12-01 (Plus): após desligar, parte do que o `write` gravou voltava errado (a releitura antes
+  de desligar conferia). Causa (bug do firmware, deduzido dos backups; ver PROTOCOLO.md): na flash,
+  página de 256 bytes **parcial** é apagada e regravada, mas página **inteira alinhada** é gravada sem
+  apagar, resultando em `antigo AND novo` (os 19 bytes perdidos batem exatamente com isso). Pausas não
+  importam. Correção em `split_pages`: nenhum pedaço atravessa página nem cobre a página inteira; o que
+  começaria no byte 0 da página vira 1 byte (gravado por último) + resto. **Confirmado pelo Jonathan
+  em 2026-12-01 23:10**: regravou os 10 pedais afetados (inclusive o byte 7680, início de página),
+  desligou/ligou e o `show` bateu com o arquivo (0 diferenças).
+  Firmware da Plus: `FootCtrlPlus_012.fwsc` (aparelho tem 013), decifra com `../jldec.py`; área
+  `USRFLASH` de 24576 bytes; código de SysEx perto de `app.bin` 0x108d0. O Midi Suite tem botão Save
+  na Plus (`fcp_save`, `save0Packet`), nunca capturado; não enviar comandos adivinhados (há `flashErase`).
 - Pedais E/F: trocam de grupo; não são configuráveis no Advanced custom mode (fora do escopo).

@@ -41,6 +41,13 @@ Close Midi Suite first: raw MIDI access is exclusive. Your user needs access to 
 ./chocolate.py restore file.bin       # rewrite mode + foot switch records from a backup
 ```
 
+Firmware quirk (Chocolate Plus): every write lands in RAM, but in flash a 256-byte page is only
+erased before programming when a write covers it partially; a whole aligned page is programmed
+without erasing, so after a power cycle each byte reads `old AND new`. `write` and `restore` therefore
+split writes so that none crosses a page boundary or covers a whole page. To make sure everything
+was saved, switch the pedal off and on and run the same `write` again: it should report that there
+is nothing to write.
+
 `restore` rewrites the full records (including each switch's working mode), so it is the way to
 return exactly to a previous or factory state.
 
