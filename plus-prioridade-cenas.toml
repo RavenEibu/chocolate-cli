@@ -1,0 +1,140 @@
+# M-VAVE Chocolate Plus (FootCtrlPlus): Advanced custom mode, Short = Bank A / Long = Bank B
+# Mensagens: { pc = N } ou { cc = N, value = V }; ch é opcional (padrão 1).
+model = "plus"
+groups = 8                 # Max Group Count (1-8)
+current_group = 1          # grupo ativo
+
+[interface]
+type = "expression"        # "expression" (Expression Pedal) ou "trs-midi" (TRS-MIDI)
+polarity_reversal = true
+codes = [                  # Expression / TRS-MIDI codes (até 16)
+  { cc = 100, loose = 0, step_on = 127 },
+]
+
+[group1.A]
+short = [{ cc = 69, value = 0 }]
+long = [{ pc = 0 }]
+
+[group1.B]
+short = [{ cc = 69, value = 1 }]
+long = [{ pc = 1 }]
+
+[group1.C]
+short = [{ cc = 69, value = 2 }]
+long = [{ pc = 2 }]
+
+[group1.D]
+short = [{ cc = 69, value = 3 }]
+long = [{ pc = 3 }]
+
+[group2.A]
+short = [{ cc = 69, value = 0 }]
+long = [{ pc = 4 }]
+
+[group2.B]
+short = [{ cc = 69, value = 1 }]
+long = [{ pc = 5 }]
+
+[group2.C]
+short = [{ cc = 69, value = 2 }]
+long = [{ pc = 6 }]
+
+[group2.D]
+short = [{ cc = 69, value = 3 }]
+long = [{ pc = 7 }]
+
+[group3.A]
+short = [{ cc = 69, value = 0 }]
+long = [{ pc = 8 }]
+
+[group3.B]
+short = [{ cc = 69, value = 1 }]
+long = [{ pc = 9 }]
+
+[group3.C]
+short = [{ cc = 69, value = 2 }]
+long = [{ pc = 10 }]
+
+[group3.D]
+short = [{ cc = 69, value = 3 }]
+long = [{ pc = 11 }]
+
+[group4.A]
+short = [{ cc = 69, value = 0 }]
+long = [{ pc = 12 }]
+
+[group4.B]
+short = [{ cc = 69, value = 1 }]
+long = [{ pc = 13 }]
+
+[group4.C]
+short = [{ cc = 69, value = 2 }]
+long = [{ pc = 14 }]
+
+[group4.D]
+short = [{ cc = 69, value = 3 }]
+long = [{ pc = 15 }]
+
+[group5.A]
+short = [{ cc = 69, value = 0 }]
+long = [{ pc = 16 }]
+
+[group5.B]
+short = [{ cc = 69, value = 1 }]
+long = [{ pc = 17 }]
+
+[group5.C]
+short = [{ cc = 69, value = 2 }]
+long = [{ pc = 18 }]
+
+[group5.D]
+short = [{ cc = 69, value = 3 }]
+long = [{ pc = 19 }]
+
+[group6.A]
+short = [{ cc = 69, value = 0 }]
+long = [{ pc = 20 }]
+
+[group6.B]
+short = [{ cc = 69, value = 1 }]
+long = [{ pc = 21 }]
+
+[group6.C]
+short = [{ cc = 69, value = 2 }]
+long = [{ pc = 22 }]
+
+[group6.D]
+short = [{ cc = 69, value = 3 }]
+long = [{ pc = 23 }]
+
+[group7.A]
+short = [{ cc = 69, value = 0 }]
+long = [{ pc = 24 }]
+
+[group7.B]
+short = [{ cc = 69, value = 1 }]
+long = [{ pc = 25 }]
+
+[group7.C]
+short = [{ cc = 69, value = 2 }]
+long = [{ pc = 26 }]
+
+[group7.D]
+short = [{ cc = 69, value = 3 }]
+long = [{ pc = 27 }]
+
+[group8.A]
+short = [{ cc = 69, value = 0 }]
+long = [{ pc = 28 }]
+
+[group8.B]
+short = [{ cc = 69, value = 1 }]
+long = [{ pc = 29 }]
+
+[group8.C]
+short = [{ cc = 69, value = 2 }]
+long = [{ pc = 30 }]
+
+[group8.D]
+short = [{ cc = 69, value = 3 }]
+long = [{ pc = 31 }]

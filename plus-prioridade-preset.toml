@@ -6,41 +6,41 @@ current_group = 1          # grupo ativo
 
 [interface]
 type = "expression"        # "expression" (Expression Pedal) ou "trs-midi" (TRS-MIDI)
-polarity_reversal = false
+polarity_reversal = true
 codes = [                  # Expression / TRS-MIDI codes (até 16)
-  { cc = 64, loose = 0, step_on = 127 },
+  { cc = 100, loose = 0, step_on = 127 },
 ]
 
 [group1.A]
 short = [
-  { cc = 69, value = 0 },
+  { pc = 0 },
 ]
 long = [
-  { pc = 0 },
+  { cc = 69, value = 0 },
 ]
 
 [group1.B]
 short = [
-  { cc = 69, value = 1 },
+  { pc = 1 },
 ]
 long = [
-  { pc = 1 },
+  { cc = 69, value = 1 },
 ]
 
 [group1.C]
 short = [
-  { cc = 69, value = 2 },
+  { pc = 2 },
 ]
 long = [
-  { pc = 2 },
+  { cc = 69, value = 2 },
 ]
 
 [group1.D]
 short = [
-  { cc = 69, value = 3 },
+  { pc = 3 },
 ]
 long = [
-  { pc = 3 },
+  { cc = 69, value = 3 },
 ]
 
 [group2.A]
@@ -51,166 +51,219 @@ long = [
   { cc = 69, value = 0 },
 ]
 
-
 [group2.B]
 short = [
   { pc = 5 },
 ]
-long = []
+long = [
+  { cc = 69, value = 1 },
+]
 
 [group2.C]
 short = [
   { pc = 6 },
 ]
-long = []
+long = [
+  { cc = 69, value = 2 },
+]
 
 [group2.D]
 short = [
   { pc = 7 },
 ]
-long = []
+long = [
+  { cc = 69, value = 3 },
+]
 
 [group3.A]
 short = [
   { pc = 8 },
 ]
-long = []
+long = [
+  { cc = 69, value = 0 },
+]
 
 [group3.B]
 short = [
   { pc = 9 },
 ]
-long = []
+long = [
+  { cc = 69, value = 1 },
+]
 
 [group3.C]
 short = [
   { pc = 10 },
 ]
-long = []
+long = [
+  { cc = 69, value = 2 },
+]
 
 [group3.D]
 short = [
   { pc = 11 },
 ]
-long = []
+long = [
+  { cc = 69, value = 3 },
+]
 
 [group4.A]
 short = [
   { pc = 12 },
 ]
-long = []
+long = [
+  { cc = 69, value = 0 },
+]
 
 [group4.B]
 short = [
   { pc = 13 },
 ]
-long = []
+long = [
+  { cc = 69, value = 1 },
+]
 
 [group4.C]
 short = [
   { pc = 14 },
 ]
-long = []
+long = [
+  { cc = 69, value = 2 },
+]
 
 [group4.D]
 short = [
   { pc = 15 },
 ]
-long = []
+long = [
+  { cc = 69, value = 3 },
+]
 
 [group5.A]
 short = [
   { pc = 16 },
 ]
-long = []
+long = [
+  { cc = 69, value = 0 },
+]
 
 [group5.B]
 short = [
   { pc = 17 },
 ]
-long = []
+long = [
+  { cc = 69, value = 1 },
+]
 
 [group5.C]
 short = [
   { pc = 18 },
 ]
-long = []
+long = [
+  { cc = 69, value = 2 },
+]
 
 [group5.D]
 short = [
   { pc = 19 },
 ]
-long = []
+long = [
+  { cc = 69, value = 3 },
+]
 
 [group6.A]
 short = [
   { pc = 20 },
 ]
-long = []
+long = [
+  { cc = 69, value = 0 },
+]
 
 [group6.B]
 short = [
   { pc = 21 },
 ]
-long = []
+long = [
+  { cc = 69, value = 1 },
+]
 
 [group6.C]
 short = [
   { pc = 22 },
 ]
-long = []
+long = [
+  { cc = 69, value = 2 },
+]
 
 [group6.D]
 short = [
   { pc = 23 },
 ]
-long = []
+long = [
+  { cc = 69, value = 3 },
+]
 
 [group7.A]
 short = [
   { pc = 24 },
 ]
-long = []
+long = [
+  { cc = 69, value = 0 },
+]
 
 [group7.B]
 short = [
   { pc = 25 },
 ]
-long = []
+long = [
+  { cc = 69, value = 1 },
+]
 
 [group7.C]
 short = [
   { pc = 26 },
 ]
-long = []
+long = [
+  { cc = 69, value = 2 },
+]
 
 [group7.D]
 short = [
   { pc = 27 },
 ]
-long = []
+long = [
+  { cc = 69, value = 3 },
+]
 
 [group8.A]
 short = [
   { pc = 28 },
 ]
-long = []
+long = [
+  { cc = 69, value = 0 },
+]
 
 [group8.B]
 short = [
   { pc = 29 },
 ]
-long = []
+long = [
+  { cc = 69, value = 1 },
+]
 
 [group8.C]
 short = [
   { pc = 30 },
 ]
-long = []
+long = [
+  { cc = 69, value = 2 },
+]
 
 [group8.D]
 short = [
   { pc = 31 },
 ]
-long = []
+long = [
+  { cc = 69, value = 3 },
+]
 
