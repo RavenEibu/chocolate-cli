@@ -62,6 +62,12 @@ pip install --no-build-isolation -e .
 ./chocolate.py status
 ./chocolate.py show
 
+# Stream live MIDI messages as you press footswitches
+./chocolate.py monitor --raw
+
+# List all Global Modes and Pedal Working Modes with descriptions
+./chocolate.py mode list
+
 # Verified double-read backup & restore
 ./chocolate.py backup
 ./chocolate.py restore ~/.config/chocolate-cli/backups/chocolate-20261204-180000.bin --dry-run

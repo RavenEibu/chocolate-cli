@@ -6,6 +6,8 @@ from __future__ import annotations
 
 import copy
 import sys
+import threading
+import time
 from pathlib import Path
 
 try:
@@ -74,12 +76,15 @@ from .models import (
     WORKING_MODES,
     BankMessage,
     ChocolateError,
+    CustomControlEntry,
     DeviceConfig,
     ExpressionCode,
     PedalConfig,
     bank_labels_for_mode,
+    working_mode_description,
     working_mode_slug,
 )
+from .monitor import MidiEvent, monitor_pedal
 from .profiles import ProfileStore
 
 DARK_STYLESHEET = """
@@ -232,6 +237,34 @@ class WriteWorker(QThread):
                 self.finished_ok.emit(str(bk or ""), count)
         except Exception as exc:
             self.failed.emit(str(exc))
+
+
+class MonitorWorker(QThread):
+    """Background worker that streams live MIDI events from the pedal."""
+
+    event_received = pyqtSignal(object)
+    failed = pyqtSignal(str)
+    stopped = pyqtSignal()
+
+    def __init__(self, device_path: str | None):
+        super().__init__()
+        self.device_path = device_path
+        self._stop_event = threading.Event()
+
+    def stop(self) -> None:
+        self._stop_event.set()
+
+    def run(self) -> None:
+        try:
+            monitor_pedal(
+                lambda ev: self.event_received.emit(ev),
+                device_path=self.device_path,
+                stop_event=self._stop_event,
+            )
+        except Exception as exc:
+            self.failed.emit(str(exc))
+        finally:
+            self.stopped.emit()
 
 
 # ------------------------------------------------------------------ Dialogs
@@ -571,6 +604,7 @@ class ChocolateMainWindow(QMainWindow):
         self.current_group = 1
         self.current_pedal_idx = 0
         self._updating_ui = False
+        self.monitor_worker: MonitorWorker | None = None
 
         self.setWindowTitle(f"M-VAVE Chocolate Studio v{__version__}")
         self.resize(1160, 760)
@@ -712,6 +746,11 @@ class ChocolateMainWindow(QMainWindow):
         wm_row.addStretch()
         pt_layout.addLayout(wm_row)
 
+        self.wm_desc_lbl = QLabel("")
+        self.wm_desc_lbl.setStyleSheet("color: #9ca3af; font-style: italic; padding-left: 4px;")
+        self.wm_desc_lbl.setWordWrap(True)
+        pt_layout.addWidget(self.wm_desc_lbl)
+
         # Bank A / Bank B side by side
         banks_row = QHBoxLayout()
         self.bank_a_editor = BankEditorWidget("Bank A")
@@ -741,12 +780,38 @@ class ChocolateMainWindow(QMainWindow):
         self.polarity_check = QCheckBox("Enable Polarity Reversal (Chocolate Plus)")
 
         g_form.addRow("Global Mode:", self.global_mode_combo)
+        self.global_mode_desc_lbl = QLabel("")
+        self.global_mode_desc_lbl.setStyleSheet("color: #9ca3af; font-style: italic;")
+        self.global_mode_desc_lbl.setWordWrap(True)
+        g_form.addRow("", self.global_mode_desc_lbl)
         g_form.addRow("Description:", self.desc_edit)
         g_form.addRow("External Jack:", self.interface_combo)
         g_form.addRow("Max Group Count (Plus):", self.max_groups_spin)
         g_form.addRow("Current Group (Plus):", self.cur_group_spin)
         g_form.addRow("", self.polarity_check)
         gt_layout.addWidget(g_box)
+
+        # Custom Control (Mode 7) panel for Chocolate
+        self.cc_box = QGroupBox("Custom Control (Mode 7 — Simple CC per Footswitch)")
+        cc_row = QHBoxLayout(self.cc_box)
+        self.cc_spins: list[QSpinBox] = []
+        self.cc_toggles: list[QCheckBox] = []
+        for name in PEDALS:
+            sub_box = QVBoxLayout()
+            lbl = QLabel(f"Pedal {name}")
+            lbl.setStyleSheet("font-weight: 700; color: #93c5fd;")
+            spin = QSpinBox()
+            spin.setRange(0, 127)
+            spin.setPrefix("CC ")
+            chk = QCheckBox("Latching Toggle")
+            chk.setToolTip("Checked: alternates 127/0 per tap. Unchecked: momentary 127 on press, 0 on release.")
+            sub_box.addWidget(lbl)
+            sub_box.addWidget(spin)
+            sub_box.addWidget(chk)
+            cc_row.addLayout(sub_box)
+            self.cc_spins.append(spin)
+            self.cc_toggles.append(chk)
+        gt_layout.addWidget(self.cc_box)
 
         c_box = QGroupBox("Expression Pedal / TRS-MIDI Codes (up to 16)")
         c_layout = QVBoxLayout(c_box)
@@ -796,6 +861,37 @@ class ChocolateMainWindow(QMainWindow):
         pv_layout.addWidget(pv_split)
         self.tabs.addTab(preview_tab, "TOML && Diff")
 
+        # Tab 4: Live MIDI Monitor
+        mon_tab = QWidget()
+        mon_layout = QVBoxLayout(mon_tab)
+        mon_bar = QHBoxLayout()
+        self.mon_start_btn = QPushButton("Start Monitor")
+        self.mon_start_btn.setObjectName("primaryBtn")
+        self.mon_stop_btn = QPushButton("Stop")
+        self.mon_stop_btn.setEnabled(False)
+        self.mon_clear_btn = QPushButton("Clear")
+        self.mon_raw_chk = QCheckBox("Show raw hex bytes")
+        self.mon_raw_chk.setChecked(True)
+        mon_bar.addWidget(self.mon_start_btn)
+        mon_bar.addWidget(self.mon_stop_btn)
+        mon_bar.addWidget(self.mon_clear_btn)
+        mon_bar.addSpacing(12)
+        mon_bar.addWidget(self.mon_raw_chk)
+        mon_bar.addStretch()
+        mon_layout.addLayout(mon_bar)
+
+        self.mon_info_lbl = QLabel(
+            "Press footswitches on your connected M-VAVE Chocolate to inspect the exact MIDI messages emitted."
+        )
+        self.mon_info_lbl.setStyleSheet("color: #9ca3af;")
+        mon_layout.addWidget(self.mon_info_lbl)
+
+        self.mon_log = QPlainTextEdit()
+        self.mon_log.setReadOnly(True)
+        self.mon_log.setFont(QFont("monospace", 10))
+        mon_layout.addWidget(self.mon_log, 1)
+        self.tabs.addTab(mon_tab, "Live MIDI Monitor")
+
         self.setStatusBar(QStatusBar())
 
         # Wire signals
@@ -830,9 +926,55 @@ class ChocolateMainWindow(QMainWindow):
         self.edit_code_btn.clicked.connect(self._edit_code)
         self.del_code_btn.clicked.connect(self._del_code)
 
+        for spin in self.cc_spins:
+            spin.valueChanged.connect(self._on_global_changed)
+        for chk in self.cc_toggles:
+            chk.stateChanged.connect(self._on_global_changed)
+
+        self.mon_start_btn.clicked.connect(self._start_monitor)
+        self.mon_stop_btn.clicked.connect(self._stop_monitor)
+        self.mon_clear_btn.clicked.connect(self.mon_log.clear)
+
+    # ------------------------------------------------------------------ Live Monitor
+
+    def _start_monitor(self) -> None:
+        if self.monitor_worker is not None and self.monitor_worker.isRunning():
+            return
+        self.mon_start_btn.setEnabled(False)
+        self.mon_stop_btn.setEnabled(True)
+        self.mon_log.appendPlainText("--- Monitor started (press footswitches on your pedal) ---")
+        self.monitor_worker = MonitorWorker(self.device_path)
+        self.monitor_worker.event_received.connect(self._on_midi_event)
+        self.monitor_worker.failed.connect(self._on_monitor_error)
+        self.monitor_worker.stopped.connect(self._on_monitor_stopped)
+        self.monitor_worker.start()
+
+    def _stop_monitor(self) -> None:
+        if self.monitor_worker is not None and self.monitor_worker.isRunning():
+            self.monitor_worker.stop()
+            self.monitor_worker.wait(1500)
+
+    def _on_midi_event(self, ev: MidiEvent) -> None:
+        ts = time.strftime("%H:%M:%S", time.localtime(ev.timestamp))
+        ms = int((ev.timestamp % 1.0) * 1000)
+        raw_s = f"   [{ev.raw.hex(' ').upper()}]" if self.mon_raw_chk.isChecked() else ""
+        self.mon_log.appendPlainText(f"{ts}.{ms:03d}  {ev.summary()}{raw_s}")
+
+    def _on_monitor_error(self, err: str) -> None:
+        self.mon_log.appendPlainText(f"Error: {err}")
+
+    def _on_monitor_stopped(self) -> None:
+        self.mon_start_btn.setEnabled(True)
+        self.mon_stop_btn.setEnabled(False)
+
+    def closeEvent(self, event) -> None:
+        self._stop_monitor()
+        super().closeEvent(event)
+
     # ------------------------------------------------------------------ Hardware Sync
 
     def connect_and_read(self) -> None:
+        self._stop_monitor()
         try:
             with open_pedal(self.device_path) as dev:
                 mem = dev.read_all()
@@ -858,6 +1000,7 @@ class ChocolateMainWindow(QMainWindow):
         self._sync_ui_from_config()
 
     def _do_backup(self) -> None:
+        self._stop_monitor()
         try:
             with open_pedal(self.device_path) as dev:
                 mem = dev.read_all(verify=True)
@@ -908,6 +1051,7 @@ class ChocolateMainWindow(QMainWindow):
             QMessageBox.warning(self, "Restore Failed", str(exc))
 
     def _open_write_dialog(self) -> None:
+        self._stop_monitor()
         if not self.connected or self.device_mem is None or self.device_cfg is None:
             QMessageBox.warning(self, "Not Connected", "Connect your pedal via USB first.")
             return
@@ -966,12 +1110,23 @@ class ChocolateMainWindow(QMainWindow):
                 self.global_mode_combo.addItem(f"Custom Mode ({self.config.global_mode})", self.config.global_mode)
                 gm_idx = self.global_mode_combo.count() - 1
             self.global_mode_combo.setCurrentIndex(gm_idx)
+            self.global_mode_desc_lbl.setText(model.global_mode_description(self.config.global_mode))
 
             self.desc_edit.setText(self.config.description)
             it_idx = self.interface_combo.findData(self.config.interface.interface_type)
             if it_idx >= 0:
                 self.interface_combo.setCurrentIndex(it_idx)
             self.polarity_check.setChecked(bool(self.config.interface.polarity_reversal))
+
+            has_cc = model.custom_control_addr is not None
+            self.cc_box.setVisible(has_cc)
+            if has_cc:
+                entries = self.config.custom_control or [
+                    CustomControlEntry(cc=50 + i, toggle=False) for i in range(4)
+                ]
+                for i in range(4):
+                    self.cc_spins[i].setValue(entries[i].cc)
+                    self.cc_toggles[i].setChecked(entries[i].toggle)
 
             # Update footswitch cards
             for idx, name in enumerate(PEDALS):
@@ -995,6 +1150,7 @@ class ChocolateMainWindow(QMainWindow):
                 self.wm_combo.addItem(f"Mode {pcfg.working_mode} ({pcfg.working_mode})", pcfg.working_mode)
                 wm_idx = self.wm_combo.count() - 1
             self.wm_combo.setCurrentIndex(wm_idx)
+            self.wm_desc_lbl.setText(working_mode_description(pcfg.working_mode))
 
             lbl_a, lbl_b = bank_labels_for_mode(pcfg.working_mode)
             self.bank_a_editor.setTitle(lbl_a)
@@ -1075,6 +1231,11 @@ class ChocolateMainWindow(QMainWindow):
             self.config.current_group = self.cur_group_spin.value()
         if self.config.model.polarity_addr is not None:
             self.config.interface.polarity_reversal = self.polarity_check.isChecked()
+        if self.config.model.custom_control_addr is not None:
+            self.config.custom_control = [
+                CustomControlEntry(cc=self.cc_spins[i].value(), toggle=self.cc_toggles[i].isChecked())
+                for i in range(4)
+            ]
         self._sync_ui_from_config()
 
     def _on_config_edited(self) -> None:

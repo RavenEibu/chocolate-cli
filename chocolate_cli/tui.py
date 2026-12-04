@@ -32,6 +32,7 @@ from .models import (
     ExpressionCode,
     PedalConfig,
     bank_labels_for_mode,
+    working_mode_description,
     working_mode_label,
     working_mode_slug,
 )
@@ -355,7 +356,14 @@ class ChocolateTUI:
             f"Editing Pedal {PEDALS[self.pedal_idx]} | Working Mode: {working_mode_label(pcfg.working_mode)} (press 'm' to change)",
             curses.A_BOLD,
         )
-        y += 2
+        self._safe_addstr(
+            stdscr,
+            y + 1,
+            2,
+            working_mode_description(pcfg.working_mode),
+            curses.A_DIM,
+        )
+        y += 3
 
         col_w = max(30, (w - 6) // 2)
         for b_idx, (title, msgs) in enumerate(((lbl_a, pcfg.bank_a), (lbl_b, pcfg.bank_b))):
@@ -400,8 +408,15 @@ class ChocolateTUI:
         for idx, line in enumerate(fields):
             attr = curses.A_REVERSE if idx == self.global_cursor else 0
             self._safe_addstr(stdscr, y + idx, 3, f" {line:<60}", attr)
+        self._safe_addstr(
+            stdscr,
+            y + len(fields) + 1,
+            3,
+            f"Mode info: {model.global_mode_description(self.config.global_mode)}",
+            curses.A_DIM,
+        )
 
-        cy = y + len(fields) + 2
+        cy = y + len(fields) + 3
         codes = self.config.interface.codes
         self._safe_addstr(
             stdscr, cy, 2, f"Expression / TRS-MIDI Codes ({len(codes)}/{SLOTS})  [n:Add e:Edit x:Del]", curses.A_BOLD

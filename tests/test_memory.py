@@ -34,7 +34,7 @@ class TestMemoryAndToml(unittest.TestCase):
     def test_chocolate_roundtrip_preserves_working_modes_and_unmapped_bytes(self) -> None:
         base = bytearray(CHOCOLATE.mem_size)
         # Put sentinel bytes in unmapped regions to ensure they are preserved
-        base[5] = 0xAA
+        base[10] = 0xAA
         base[657] = 0x55
         base[1000] = 0x77
 
@@ -65,7 +65,7 @@ class TestMemoryAndToml(unittest.TestCase):
         )
 
         mem = apply_device_config(CHOCOLATE, base, cfg)
-        self.assertEqual(mem[5], 0xAA)
+        self.assertEqual(mem[10], 0xAA)
         self.assertEqual(mem[657], 0x55)
         self.assertEqual(mem[1000], 0x77)
 
@@ -162,6 +162,25 @@ long = [{ cc = 1, value = 64 }]
         rebuilt = apply_device_config(CHOCOLATE, base, cfg)
         self.assertEqual(rebuilt, base)
         self.assertEqual(plan_writes(CHOCOLATE, base, rebuilt), [])
+
+    def test_custom_control_header_bytes_roundtrip(self) -> None:
+        base = bytearray(CHOCOLATE.mem_size)
+        base[0] = 7  # custom-control
+        base[2:10] = bytes([50, 1, 51, 0, 52, 1, 69, 1])
+        cfg = decode_memory(CHOCOLATE, base)
+        self.assertIsNotNone(cfg.custom_control)
+        self.assertEqual([(e.cc, e.toggle) for e in cfg.custom_control], [(50, True), (51, False), (52, True), (69, True)])
+
+        toml_text = config_to_toml(cfg)
+        self.assertIn("[custom_control]", toml_text)
+        reparsed = parse_toml(toml_text, expected_model=CHOCOLATE)
+        self.assertEqual(reparsed.custom_control, cfg.custom_control)
+
+        # Modify Pedal B toggle -> plan_writes should touch only byte 5
+        reparsed.custom_control[1].toggle = True
+        new_mem = apply_device_config(CHOCOLATE, base, reparsed)
+        writes = plan_writes(CHOCOLATE, base, new_mem)
+        self.assertEqual(writes, [(5, b"\x01")])
 
     def test_invalid_toml_rejected(self) -> None:
         with self.assertRaises(ChocolateError):

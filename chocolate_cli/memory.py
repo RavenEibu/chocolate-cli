@@ -24,6 +24,7 @@ from .models import (
     SLOTS,
     BankMessage,
     ChocolateError,
+    CustomControlEntry,
     DeviceConfig,
     ExpressionCode,
     HardwareModel,
@@ -113,11 +114,19 @@ def decode_memory(model: HardwareModel, mem: bytes | bytearray) -> DeviceConfig:
     )
     groups = mem[model.group_count_addr] + 1 if model.group_count_addr is not None else None
     current = mem[model.current_group_addr] + 1 if model.current_group_addr is not None else None
+    cc_entries: list[CustomControlEntry] | None = None
+    if model.custom_control_addr is not None:
+        base = model.custom_control_addr
+        cc_entries = [
+            CustomControlEntry(cc=mem[base + 2 * i], toggle=bool(mem[base + 2 * i + 1]))
+            for i in range(len(PEDALS))
+        ]
     return DeviceConfig(
         model_key=model.key,
         global_mode=mem[MODE_ADDR],
         interface=itf,
         pedals=pedals,
+        custom_control=cc_entries,
         groups=groups,
         current_group=current,
     )
@@ -137,6 +146,12 @@ def apply_device_config(
         )
     new = bytearray(base_mem)
     new[MODE_ADDR] = config.global_mode
+
+    if model.custom_control_addr is not None and config.custom_control is not None:
+        base = model.custom_control_addr
+        for i, entry in enumerate(config.custom_control[: len(PEDALS)]):
+            new[base + 2 * i] = entry.cc
+            new[base + 2 * i + 1] = int(entry.toggle)
 
     for (g, p), pedal_cfg in config.pedals.items():
         addr = model.rec_addr(g, p)
@@ -238,6 +253,13 @@ def config_to_toml(config: DeviceConfig) -> str:
     else:
         out.append("codes = []")
     out.append("")
+
+    if model.custom_control_addr is not None and config.custom_control is not None:
+        out.append("[custom_control]  # Used when global_mode = \"custom-control\" (mode 7)")
+        for name, entry in zip(PEDALS, config.custom_control):
+            tog = "true" if entry.toggle else "false"
+            out.append(f"{name} = {{ cc = {entry.cc}, toggle = {tog} }}")
+        out.append("")
 
     # Pedals
     if model.groups == 1:
@@ -462,12 +484,33 @@ def parse_toml(
                 )
                 for k, v in base_config.pedals.items()
             },
+            custom_control=(
+                [CustomControlEntry(cc=e.cc, toggle=e.toggle) for e in base_config.custom_control]
+                if base_config.custom_control is not None
+                else None
+            ),
             groups=base_config.groups,
             current_group=base_config.current_group,
             description=base_config.description,
         )
         if base_config is not None and base_config.model_key == model.key
-        else DeviceConfig.default_for_model(model)
+        else DeviceConfig(
+            model_key=model.key,
+            global_mode=model.mode_advanced,
+            interface=InterfaceConfig(
+                interface_type=1,
+                codes=[],
+                polarity_reversal=False if model.polarity_addr is not None else None,
+            ),
+            pedals={
+                (g, p): PedalConfig(working_mode=4)
+                for g in range(1, model.groups + 1)
+                for p in range(len(PEDALS))
+            },
+            custom_control=None,
+            groups=model.groups if model.groups > 1 else None,
+            current_group=1 if model.groups > 1 else None,
+        )
     )
 
     desc = raw.pop("description", None)
@@ -481,6 +524,37 @@ def parse_toml(
 
     if "interface" in raw:
         result.interface = _parse_interface(raw.pop("interface"), model, result.interface)
+
+    if "custom_control" in raw:
+        cc_sec = raw.pop("custom_control")
+        if model.custom_control_addr is None:
+            raise ChocolateError(f"{source_name}: [custom_control] is only supported on M-VAVE Chocolate")
+        if not isinstance(cc_sec, dict):
+            raise ChocolateError(f"{source_name}: [custom_control] must be a TOML table")
+        extra_cc = set(cc_sec) - set(PEDALS)
+        if extra_cc:
+            raise ChocolateError(
+                f"{source_name}: [custom_control] unknown key(s): {', '.join(sorted(extra_cc))}"
+            )
+        entries = (
+            list(result.custom_control)
+            if result.custom_control is not None
+            else [CustomControlEntry(cc=50 + i, toggle=False) for i in range(4)]
+        )
+        for idx, name in enumerate(PEDALS):
+            if name in cc_sec:
+                item = cc_sec[name]
+                if not isinstance(item, dict):
+                    raise ChocolateError(f"[custom_control].{name}: must be a table, e.g. {{ cc = 50, toggle = true }}")
+                extra_k = set(item) - {"cc", "toggle"}
+                if extra_k:
+                    raise ChocolateError(f"[custom_control].{name}: unknown key(s): {', '.join(sorted(extra_k))}")
+                cc_val = _req_int(item, "cc", 0, 127, f"[custom_control].{name}")
+                tog_val = item.get("toggle", entries[idx].toggle)
+                if not isinstance(tog_val, bool):
+                    raise ChocolateError(f"[custom_control].{name}: 'toggle' must be true or false")
+                entries[idx] = CustomControlEntry(cc=cc_val, toggle=tog_val)
+        result.custom_control = entries
 
     groups_val = raw.pop("groups", None)
     current_val = raw.pop("current_group", None)
@@ -553,6 +627,8 @@ def load_toml_file(
 
 def single_bytes(model: HardwareModel) -> list[int]:
     addrs = [MODE_ADDR, model.interface_addr]
+    if model.custom_control_addr is not None:
+        addrs += list(range(model.custom_control_addr, model.custom_control_addr + 2 * len(PEDALS)))
     if model.groups > 1:
         addrs += [model.group_count_addr, model.current_group_addr]
     if model.polarity_addr is not None:
@@ -619,6 +695,11 @@ def describe_address(model: HardwareModel, addr: int) -> str:
     }
     if addr in names:
         return names[addr]
+    if model.custom_control_addr is not None:
+        cc0 = model.custom_control_addr
+        if cc0 <= addr < cc0 + 2 * len(PEDALS):
+            p_idx = (addr - cc0) // 2
+            return f"Custom Control (Pedal {PEDALS[p_idx]})"
     codes_start, codes_len = model.codes_region
     if codes_start <= addr < codes_start + codes_len:
         return "Expression / TRS-MIDI Codes"
@@ -661,6 +742,15 @@ def diff_configs(old_cfg: DeviceConfig, new_cfg: DeviceConfig) -> list[str]:
 
     if old_cfg.current_group != new_cfg.current_group:
         changes.append(f"Current Group: {old_cfg.current_group} -> {new_cfg.current_group}")
+
+    if (
+        old_cfg.custom_control is not None
+        and new_cfg.custom_control is not None
+        and old_cfg.custom_control != new_cfg.custom_control
+    ):
+        for name, oe, ne in zip(PEDALS, old_cfg.custom_control, new_cfg.custom_control):
+            if oe != ne:
+                changes.append(f"Custom Control {name}: {oe.summary()} -> {ne.summary()}")
 
     for g in range(1, model.groups + 1):
         for p, name in enumerate(PEDALS):

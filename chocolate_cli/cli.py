@@ -22,21 +22,26 @@ from .memory import (
     single_bytes,
 )
 from .models import (
+    CHOCOLATE,
     INTERFACES,
     INTERFACE_NAMES,
+    MODELS_BY_KEY,
     MSG_TYPE_CC,
     MSG_TYPE_NOTE_OFF,
     MSG_TYPE_NOTE_ON,
     MSG_TYPE_PC,
     PEDALS,
+    WORKING_MODES,
     WRITE_PAUSE,
     BankMessage,
     ChocolateError,
     DeviceConfig,
     PedalConfig,
     parse_working_mode,
+    working_mode_description,
     working_mode_label,
 )
+from .monitor import MidiEvent, monitor_pedal
 from .profiles import ProfileStore
 
 
@@ -246,10 +251,21 @@ def cmd_restore(args: argparse.Namespace, store: ProfileStore) -> None:
 
 def cmd_mode(args: argparse.Namespace, store: ProfileStore) -> None:
     if args.action == "list":
-        with open_pedal(args.device) as dev:
-            print(f"Known global modes for {dev.model.title}:")
-            for code, (slug, label) in sorted(dev.model.global_modes.items()):
-                print(f"  {code:2d}  {slug:22s}  {label}")
+        model = MODELS_BY_KEY.get(args.model) if getattr(args, "model", None) else None
+        if model is None:
+            try:
+                with open_pedal(args.device) as dev:
+                    model = dev.model
+            except ChocolateError:
+                model = CHOCOLATE
+        print(f"Global modes for {model.title}:")
+        for code, (slug, label) in sorted(model.global_modes.items()):
+            print(f"  {code:2d}  {slug:22s}  {label}")
+            print(f"      -> {model.global_mode_description(code)}")
+        print("\nPedal working modes (Advanced Custom Mode):")
+        for code, (slug, label, _, _) in sorted(WORKING_MODES.items()):
+            print(f"  {code:2d}  {slug:22s}  {label}")
+            print(f"      -> {working_mode_description(code)}")
         return
 
     if args.action == "get":
@@ -397,6 +413,20 @@ def cmd_profile(args: argparse.Namespace, store: ProfileStore) -> None:
         return
 
 
+def cmd_monitor(args: argparse.Namespace, store: ProfileStore) -> None:
+    import time as _time
+
+    print("Listening for MIDI messages from M-VAVE Chocolate (Ctrl+C to stop)...", flush=True)
+
+    def _on_event(ev: MidiEvent) -> None:
+        ts = _time.strftime("%H:%M:%S", _time.localtime(ev.timestamp))
+        ms = int((ev.timestamp % 1.0) * 1000)
+        raw_s = f"  [{ev.raw.hex(' ').upper()}]" if args.raw else ""
+        print(f"{ts}.{ms:03d}  {ev.summary()}{raw_s}", flush=True)
+
+    monitor_pedal(_on_event, device_path=args.device, duration=args.duration)
+
+
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(
         prog="chocolate-cli",
@@ -436,10 +466,16 @@ def build_parser() -> argparse.ArgumentParser:
     p_mode = sub.add_parser("mode", help="Inspect or change the global mode")
     p_mode.add_argument("action", choices=("get", "set", "list"))
     p_mode.add_argument("value", nargs="?", help="Global mode name or number for 'set'")
+    p_mode.add_argument("--model", choices=("chocolate", "plus"), help="Model for 'mode list' when offline")
     p_mode.add_argument("-n", "--dry-run", action="store_true")
     p_mode.add_argument("-y", "--yes", action="store_true")
     p_mode.add_argument("--pause", type=float, default=WRITE_PAUSE)
     p_mode.set_defaults(fn=cmd_mode)
+
+    p_mon = sub.add_parser("monitor", help="Stream live decoded MIDI messages from the pedal")
+    p_mon.add_argument("--raw", action="store_true", help="Also print raw hex MIDI bytes")
+    p_mon.add_argument("--duration", type=float, help="Stop automatically after N seconds")
+    p_mon.set_defaults(fn=cmd_monitor)
 
     p_ped = sub.add_parser("pedal", help="Inspect or edit a single footswitch (A-D)")
     p_ped.add_argument("action", choices=("get", "set"))
