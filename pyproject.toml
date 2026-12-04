@@ -32,3 +32,6 @@ chocolate-gui = "chocolate_cli.gui:main"
 
 [tool.setuptools.packages.find]
 include = ["chocolate_cli*"]
+
+[tool.setuptools.package-data]
+chocolate_cli = ["icons/*.svg"]

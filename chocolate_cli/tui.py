@@ -70,6 +70,8 @@ class ChocolateTUI:
         self.code_cursor = 0
         self.profile_cursor = 0
         self.profiles: list[ProfileInfo] = []
+        self._undo_stack: list[tuple[DeviceConfig, str]] = []
+        self._copied_pedal: PedalConfig | None = None
         self.status_msg = "Ready. Press '?' for help, 'q' to quit."
 
         self.refresh_profiles()
@@ -117,6 +119,33 @@ class ChocolateTUI:
     def current_bank_list(self) -> list[BankMessage]:
         p = self.current_pedal()
         return p.bank_a if self.active_bank == 0 else p.bank_b
+
+    def push_undo(self, label: str) -> None:
+        self._undo_stack.append((copy.deepcopy(self.config), label))
+        if len(self._undo_stack) > 50:
+            self._undo_stack.pop(0)
+
+    def undo(self) -> bool:
+        if not self._undo_stack:
+            self.status_msg = "Nothing to undo."
+            return False
+        prev, label = self._undo_stack.pop()
+        self.config = prev
+        self.status_msg = f"Undone: {label}"
+        return True
+
+    def copy_current_pedal(self) -> None:
+        self._copied_pedal = copy.deepcopy(self.current_pedal())
+        self.status_msg = f"Copied Pedal {PEDALS[self.pedal_idx]}."
+
+    def paste_current_pedal(self) -> bool:
+        if self._copied_pedal is None:
+            self.status_msg = "Nothing copied yet (press 'y' on a pedal first)."
+            return False
+        self.push_undo(f"Paste into Pedal {PEDALS[self.pedal_idx]}")
+        self.config.pedals[(self.group, self.pedal_idx)] = copy.deepcopy(self._copied_pedal)
+        self.status_msg = f"Pasted into Pedal {PEDALS[self.pedal_idx]}."
+        return True
 
     # ------------------------------------------------------------------ Curses Helpers
 
@@ -315,9 +344,9 @@ class ChocolateTUI:
 
     def _draw_footer(self, stdscr: curses.window, h: int, w: int) -> None:
         hints = {
-            0: "a-d/Left/Right:Pedal  Space:Bank  m:Mode  n:Add  e:Edit  x:Del  u/d:Move  Tab:NextTab  q:Quit",
-            1: "Up/Down:Field  Enter:Edit  n:Add Code  e:Edit Code  x:Del Code  Tab:NextTab  q:Quit",
-            2: "Up/Down:Select  Enter:Load  s:Save Current  r:Rename  x:Delete  Tab:NextTab  q:Quit",
+            0: "a-d:Pedal Space:Bank m:Mode n:Add e:Edit x:Del y/p:Copy/Paste z:Undo Tab:Next q:Quit",
+            1: "Up/Down:Field  Enter:Edit  n:Add Code  e:Edit Code  x:Del Code  z:Undo  Tab:NextTab  q:Quit",
+            2: "Up/Down:Select  Enter:Load  s:Save Current  r:Rename  x:Delete  z:Undo  Tab:NextTab  q:Quit",
             3: "w:Write to Pedal  R:Re-read Pedal  B:Backup .bin  C:Reconnect  Tab:NextTab  q:Quit",
         }[self.tab]
         self._safe_addstr(stdscr, h - 2, 0, f" {self.status_msg}".ljust(w - 1), curses.color_pair(3))
@@ -326,6 +355,15 @@ class ChocolateTUI:
     def _draw_pedals_tab(self, stdscr: curses.window, h: int, w: int) -> None:
         model = self.config.model
         y = 3
+        if self.config.global_mode != model.mode_advanced:
+            self._safe_addstr(
+                stdscr,
+                y,
+                2,
+                f"NOTE: Global mode is '{model.global_mode_label(self.config.global_mode)}' (banks only apply in Advanced Custom Mode).",
+                curses.color_pair(3) | curses.A_BOLD,
+            )
+            y += 1
         if model.groups > 1:
             self._safe_addstr(
                 stdscr, y, 2, f"Group: {self.group} / {self.config.groups or model.groups}  ([ / ] to switch)", curses.A_BOLD
@@ -499,8 +537,13 @@ class ChocolateTUI:
             opts = [(f"{label} ({code})", code) for code, (_, label, _, _) in sorted(WORKING_MODES.items())]
             chosen = self._prompt_choice(stdscr, "Select Pedal Working Mode", opts, current=self.current_pedal().working_mode)
             if isinstance(chosen, int):
+                self.push_undo(f"Change Pedal {PEDALS[self.pedal_idx]} mode")
                 self.current_pedal().working_mode = chosen
                 self.status_msg = f"Pedal {PEDALS[self.pedal_idx]} mode set to {working_mode_label(chosen)}."
+        elif ch == ord("y"):
+            self.copy_current_pedal()
+        elif ch == ord("p"):
+            self.paste_current_pedal()
         elif ch == ord("n"):
             msgs = self.current_bank_list()
             if len(msgs) >= SLOTS:
@@ -508,6 +551,7 @@ class ChocolateTUI:
                 return
             msg = self._edit_message_dialog(stdscr)
             if msg is not None:
+                self.push_undo(f"Add {msg.summary()}")
                 msgs.append(msg)
                 self.msg_cursor[self.active_bank] = len(msgs) - 1
                 self.status_msg = f"Added {msg.summary()}."
@@ -518,11 +562,13 @@ class ChocolateTUI:
             idx = self.msg_cursor[self.active_bank]
             msg = self._edit_message_dialog(stdscr, existing=msgs[idx])
             if msg is not None:
+                self.push_undo(f"Edit message #{idx + 1}")
                 msgs[idx] = msg
                 self.status_msg = f"Updated message #{idx + 1}."
         elif ch in (ord("x"), curses.KEY_DC):
             msgs = self.current_bank_list()
             if msgs:
+                self.push_undo("Remove message")
                 removed = msgs.pop(self.msg_cursor[self.active_bank])
                 self.msg_cursor[self.active_bank] = max(0, min(self.msg_cursor[self.active_bank], len(msgs) - 1))
                 self.status_msg = f"Removed {removed.summary()}."
@@ -729,6 +775,8 @@ class ChocolateTUI:
                 self.tab = 2
             elif ch == ord("4"):
                 self.tab = 3
+            elif ch == ord("z"):
+                self.undo()
             elif ch == ord("?"):
                 self.status_msg = "Tabs: 1=Pedals 2=Global 3=Profiles 4=Sync | Tab switches tabs | q quits"
             else:

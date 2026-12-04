@@ -12,7 +12,7 @@ from pathlib import Path
 
 try:
     from PyQt6.QtCore import Qt, QThread, pyqtSignal
-    from PyQt6.QtGui import QColor, QFont, QPalette
+    from PyQt6.QtGui import QAction, QFont, QKeySequence, QShortcut
     from PyQt6.QtWidgets import (
         QApplication,
         QCheckBox,
@@ -31,16 +31,19 @@ try:
         QListWidget,
         QListWidgetItem,
         QMainWindow,
+        QMenu,
         QMessageBox,
         QPlainTextEdit,
         QProgressBar,
         QPushButton,
         QSpinBox,
         QSplitter,
+        QStackedWidget,
         QStatusBar,
         QTableWidget,
         QTableWidgetItem,
         QTabWidget,
+        QToolButton,
         QVBoxLayout,
         QWidget,
     )
@@ -63,8 +66,6 @@ from .memory import (
 )
 from .models import (
     CHOCOLATE,
-    CHOCOLATE_PLUS,
-    INTERFACES,
     MODELS_BY_KEY,
     MSG_TYPE_CC,
     MSG_TYPE_LABELS,
@@ -85,198 +86,13 @@ from .models import (
     working_mode_slug,
 )
 from .monitor import MidiEvent, monitor_pedal
-from .profiles import ProfileStore
+from .profiles import ProfileInfo, ProfileStore
+from .theme import DARK_TOKENS, ThemeTokens, apply_theme
 
-DARK_STYLESHEET = """
-QMainWindow, QDialog {
-    background-color: #16181d;
-    color: #e5e7eb;
-}
-QWidget {
-    color: #e5e7eb;
-    font-size: 13px;
-}
-QGroupBox {
-    border: 1px solid #2b303b;
-    border-radius: 8px;
-    margin-top: 12px;
-    padding: 10px;
-    background-color: #1d2027;
-    font-weight: 600;
-}
-QGroupBox::title {
-    subcontrol-origin: margin;
-    left: 10px;
-    padding: 0 6px;
-    color: #93c5fd;
-}
-QPushButton {
-    background-color: #272b35;
-    border: 1px solid #373d4a;
-    border-radius: 6px;
-    padding: 6px 12px;
-    color: #f3f4f6;
-}
-QPushButton:hover {
-    background-color: #323846;
-    border-color: #4b5563;
-}
-QPushButton:pressed {
-    background-color: #1f242d;
-}
-QPushButton:disabled {
-    color: #6b7280;
-    background-color: #1d2027;
-}
-QPushButton#primaryBtn {
-    background-color: #2563eb;
-    border-color: #3b82f6;
-    font-weight: 600;
-}
-QPushButton#primaryBtn:hover {
-    background-color: #1d4ed8;
-}
-QPushButton#dangerBtn {
-    background-color: #7f1d1d;
-    border-color: #991b1b;
-}
-QPushButton#dangerBtn:hover {
-    background-color: #991b1b;
-}
-QPushButton[footswitch="true"] {
-    background-color: #20242d;
-    border: 2px solid #323846;
-    border-radius: 10px;
-    padding: 10px;
-    text-align: left;
-    min-height: 76px;
-}
-QPushButton[footswitch="true"]:hover {
-    border-color: #60a5fa;
-}
-QPushButton[footswitch="true"][selected="true"] {
-    background-color: #1e293b;
-    border: 2px solid #3b82f6;
-}
-QListWidget, QTableWidget, QPlainTextEdit, QLineEdit, QComboBox, QSpinBox {
-    background-color: #121419;
-    border: 1px solid #2e3440;
-    border-radius: 6px;
-    padding: 4px 6px;
-    color: #f3f4f6;
-    selection-background-color: #2563eb;
-    selection-color: #ffffff;
-}
-QComboBox::drop-down {
-    border: none;
-    width: 24px;
-}
-QComboBox QAbstractItemView {
-    background-color: #1a1d24;
-    color: #f3f4f6;
-    border: 1px solid #374151;
-    selection-background-color: #2563eb;
-    selection-color: #ffffff;
-    outline: 0;
-}
-QComboBox QAbstractItemView::item {
-    min-height: 26px;
-    padding: 4px 8px;
-    background-color: #1a1d24;
-    color: #f3f4f6;
-}
-QComboBox QAbstractItemView::item:selected,
-QComboBox QAbstractItemView::item:hover {
-    background-color: #2563eb;
-    color: #ffffff;
-}
-QMenu, QToolTip {
-    background-color: #1a1d24;
-    color: #f3f4f6;
-    border: 1px solid #374151;
-}
-QCheckBox {
-    spacing: 8px;
-    color: #e5e7eb;
-}
-QCheckBox::indicator {
-    width: 16px;
-    height: 16px;
-    border-radius: 4px;
-    border: 1px solid #4b5563;
-    background-color: #121419;
-}
-QCheckBox::indicator:hover {
-    border-color: #60a5fa;
-}
-QCheckBox::indicator:checked {
-    background-color: #2563eb;
-    border-color: #3b82f6;
-}
-QScrollBar:vertical, QScrollBar:horizontal {
-    background-color: #121419;
-    border: none;
-    width: 10px;
-    height: 10px;
-    margin: 0;
-}
-QScrollBar::handle:vertical, QScrollBar::handle:horizontal {
-    background-color: #374151;
-    border-radius: 5px;
-    min-height: 24px;
-    min-width: 24px;
-}
-QScrollBar::handle:vertical:hover, QScrollBar::handle:horizontal:hover {
-    background-color: #4b5563;
-}
-QScrollBar::add-line, QScrollBar::sub-line {
-    width: 0;
-    height: 0;
-    background: none;
-}
-QScrollBar::add-page, QScrollBar::sub-page {
-    background: none;
-}
-QHeaderView::section {
-    background-color: #222630;
-    color: #cbd5e1;
-    border: none;
-    border-bottom: 1px solid #2e3440;
-    padding: 5px;
-    font-weight: 600;
-}
-QTabWidget::pane {
-    border: 1px solid #2b303b;
-    border-radius: 6px;
-    background-color: #191c22;
-}
-QTabBar::tab {
-    background-color: #20242d;
-    color: #9ca3af;
-    padding: 8px 16px;
-    margin-right: 4px;
-    border-top-left-radius: 6px;
-    border-top-right-radius: 6px;
-}
-QTabBar::tab:selected {
-    background-color: #2563eb;
-    color: #ffffff;
-    font-weight: 600;
-}
-QProgressBar {
-    border: 1px solid #2e3440;
-    border-radius: 5px;
-    text-align: center;
-    background-color: #121419;
-}
-QProgressBar::chunk {
-    background-color: #2563eb;
-    border-radius: 4px;
-}
-"""
+MAX_UNDO_STEPS = 50
 
 
-# ------------------------------------------------------------------ Worker Thread
+# ------------------------------------------------------------------ Worker Threads
 
 class WriteWorker(QThread):
     progress = pyqtSignal(int, int, str)
@@ -346,10 +162,12 @@ class MessageDialog(QDialog):
     def __init__(self, parent: QWidget | None = None, existing: BankMessage | None = None):
         super().__init__(parent)
         self.setWindowTitle("Edit MIDI Message" if existing else "Add MIDI Message")
-        self.setMinimumWidth(340)
+        self.setMinimumWidth(360)
 
         layout = QVBoxLayout(self)
+        layout.setSpacing(12)
         form = QFormLayout()
+        form.setSpacing(10)
 
         self.type_combo = QComboBox()
         for code in (MSG_TYPE_CC, MSG_TYPE_PC, MSG_TYPE_NOTE_ON, MSG_TYPE_NOTE_OFF):
@@ -358,11 +176,11 @@ class MessageDialog(QDialog):
         self.ch_spin = QSpinBox()
         self.ch_spin.setRange(1, 16)
 
-        self.d1_label = QLabel("CC Number:")
+        self.d1_label = QLabel("CC Number (0-127):")
         self.d1_spin = QSpinBox()
         self.d1_spin.setRange(0, 127)
 
-        self.d2_label = QLabel("Value:")
+        self.d2_label = QLabel("CC Value (0-127):")
         self.d2_spin = QSpinBox()
         self.d2_spin.setRange(0, 127)
         self.d2_spin.setValue(127)
@@ -395,7 +213,7 @@ class MessageDialog(QDialog):
         mtype = self.type_combo.currentData()
         if mtype == MSG_TYPE_PC:
             self.d1_label.setText("Program (0-127):")
-            self.d2_label.setText("Data 2 (unused):")
+            self.d2_label.setText("Value (unused for PC):")
             self.d2_spin.setEnabled(False)
             self.d2_spin.setValue(0)
         elif mtype == MSG_TYPE_CC:
@@ -423,10 +241,12 @@ class ExpressionCodeDialog(QDialog):
     def __init__(self, parent: QWidget | None = None, existing: ExpressionCode | None = None):
         super().__init__(parent)
         self.setWindowTitle("Edit Expression Code" if existing else "Add Expression Code")
-        self.setMinimumWidth(320)
+        self.setMinimumWidth(340)
 
         layout = QVBoxLayout(self)
+        layout.setSpacing(12)
         form = QFormLayout()
+        form.setSpacing(10)
 
         self.ch_spin = QSpinBox()
         self.ch_spin.setRange(1, 16)
@@ -468,6 +288,45 @@ class ExpressionCodeDialog(QDialog):
         )
 
 
+class ShortcutsDialog(QDialog):
+    """Keyboard shortcuts cheat sheet (F1 / Ctrl+?)."""
+
+    def __init__(self, parent: QWidget | None = None):
+        super().__init__(parent)
+        self.setWindowTitle("Keyboard Shortcuts")
+        self.setMinimumWidth(420)
+        layout = QVBoxLayout(self)
+        layout.setSpacing(10)
+
+        rows = [
+            ("Ctrl + Z", "Undo last configuration edit"),
+            ("Ctrl + Shift + Z", "Redo undone edit"),
+            ("Ctrl + S", "Save current setup as a profile"),
+            ("Ctrl + Shift + W", "Preview changes & write to pedal"),
+            ("Ctrl + R", "Re-read configuration from pedal"),
+            ("Ctrl + 1 .. 4", "Switch between workspace tabs"),
+            ("Alt + A .. D", "Select footswitch A, B, C, or D"),
+            ("F1", "Show this keyboard shortcuts reference"),
+        ]
+        table = QTableWidget(len(rows), 2)
+        table.setHorizontalHeaderLabels(["Shortcut", "Action"])
+        table.verticalHeader().setVisible(False)
+        table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        table.setSelectionMode(QTableWidget.SelectionMode.NoSelection)
+        table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
+        table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
+        for i, (key, desc) in enumerate(rows):
+            k_item = QTableWidgetItem(key)
+            k_item.setFont(QFont("monospace", 10, QFont.Weight.Bold))
+            table.setItem(i, 0, k_item)
+            table.setItem(i, 1, QTableWidgetItem(desc))
+        layout.addWidget(table)
+
+        close_btn = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
+        close_btn.rejected.connect(self.reject)
+        layout.addWidget(close_btn)
+
+
 class WritePreviewDialog(QDialog):
     """Preview changes, run safe flash write with progress bar, and verify readback."""
 
@@ -492,15 +351,17 @@ class WritePreviewDialog(QDialog):
         self.new_mem = new_mem
 
         layout = QVBoxLayout(self)
+        layout.setSpacing(10)
         header = QLabel(
             f"The following changes will be written ({num_chunks} flash chunk(s)).\n"
-            "An automatic backup of your current pedal memory will be saved first."
+            "An automatic verified backup of your current pedal memory is saved before writing."
         )
         header.setWordWrap(True)
         layout.addWidget(header)
 
         self.diff_box = QPlainTextEdit()
         self.diff_box.setReadOnly(True)
+        self.diff_box.setFont(QFont("monospace", 10))
         self.diff_box.setPlainText("\n".join(f"• {c}" for c in changes) or "(Raw byte changes)")
         layout.addWidget(self.diff_box)
 
@@ -514,7 +375,7 @@ class WritePreviewDialog(QDialog):
         btn_row = QHBoxLayout()
         btn_row.addStretch()
         self.cancel_btn = QPushButton("Cancel")
-        self.write_btn = QPushButton("Backup & Write to Pedal")
+        self.write_btn = QPushButton("Backup && Write to Pedal")
         self.write_btn.setObjectName("primaryBtn")
         btn_row.addWidget(self.cancel_btn)
         btn_row.addWidget(self.write_btn)
@@ -556,15 +417,29 @@ class WritePreviewDialog(QDialog):
 # ------------------------------------------------------------------ Bank Editor Widget
 
 class BankEditorWidget(QGroupBox):
-    """Reusable table + controls for editing Bank A or Bank B messages."""
+    """Table + empty-state + selection-aware controls for editing Bank A or Bank B."""
 
+    about_to_change = pyqtSignal(str)
     changed = pyqtSignal()
 
     def __init__(self, title: str, parent: QWidget | None = None):
         super().__init__(title, parent)
         self._messages: list[BankMessage] = []
+        self._dimmed = False
 
         layout = QVBoxLayout(self)
+        layout.setSpacing(8)
+
+        self.unused_lbl = QLabel("Not triggered in this working mode.")
+        self.unused_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.unused_lbl.setVisible(False)
+        layout.addWidget(self.unused_lbl)
+
+        self.stack = QStackedWidget()
+        self.empty_lbl = QLabel("No MIDI messages yet.\nClick '+ Add' below to assign a PC, CC, or Note action.")
+        self.empty_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.empty_lbl.setWordWrap(True)
+
         self.table = QTableWidget(0, 5)
         self.table.setHorizontalHeaderLabels(["#", "Type", "Ch", "Data 1", "Data 2"])
         self.table.verticalHeader().setVisible(False)
@@ -574,16 +449,30 @@ class BankEditorWidget(QGroupBox):
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
         self.table.doubleClicked.connect(self._edit_selected)
-        layout.addWidget(self.table)
+        self.table.itemSelectionChanged.connect(self._update_button_states)
+
+        self.stack.addWidget(self.empty_lbl)
+        self.stack.addWidget(self.table)
+        layout.addWidget(self.stack, 1)
 
         btn_row = QHBoxLayout()
-        self.add_btn = QPushButton("Add")
+        btn_row.setSpacing(6)
+        self.add_btn = QPushButton("+ Add")
         self.edit_btn = QPushButton("Edit")
         self.del_btn = QPushButton("Remove")
-        self.up_btn = QPushButton("Up")
-        self.down_btn = QPushButton("Down")
-        for b in (self.add_btn, self.edit_btn, self.del_btn, self.up_btn, self.down_btn):
-            btn_row.addWidget(b)
+        self.up_btn = QPushButton("↑")
+        self.up_btn.setToolTip("Move selected message up")
+        self.up_btn.setFixedWidth(34)
+        self.down_btn = QPushButton("↓")
+        self.down_btn.setToolTip("Move selected message down")
+        self.down_btn.setFixedWidth(34)
+
+        btn_row.addWidget(self.add_btn)
+        btn_row.addWidget(self.edit_btn)
+        btn_row.addWidget(self.del_btn)
+        btn_row.addStretch()
+        btn_row.addWidget(self.up_btn)
+        btn_row.addWidget(self.down_btn)
         layout.addLayout(btn_row)
 
         self.add_btn.clicked.connect(self._add_msg)
@@ -591,6 +480,22 @@ class BankEditorWidget(QGroupBox):
         self.del_btn.clicked.connect(self._delete_selected)
         self.up_btn.clicked.connect(lambda: self._move(-1))
         self.down_btn.clicked.connect(lambda: self._move(1))
+        self._update_button_states()
+
+    def apply_muted_style(self, muted_color: str) -> None:
+        style = f"color: {muted_color}; font-style: italic; padding: 14px;"
+        self.empty_lbl.setStyleSheet(style)
+        self.unused_lbl.setStyleSheet(f"color: {muted_color}; font-style: italic; padding: 2px;")
+
+    def set_dimmed(self, dimmed: bool) -> None:
+        self._dimmed = dimmed
+        self.setProperty("dimmed", dimmed)
+        self.unused_lbl.setVisible(dimmed)
+        if dimmed:
+            self.table.clearSelection()
+        self.style().unpolish(self)
+        self.style().polish(self)
+        self._update_button_states()
 
     def set_messages(self, messages: list[BankMessage]) -> None:
         self._messages = messages
@@ -598,17 +503,37 @@ class BankEditorWidget(QGroupBox):
 
     def refresh(self) -> None:
         sel = self.table.currentRow()
-        self.table.setRowCount(len(self._messages))
-        for i, m in enumerate(self._messages):
-            t_lbl = MSG_TYPE_LABELS.get(m.msg_type, f"Raw({m.msg_type})")
-            d2_txt = "-" if m.msg_type == MSG_TYPE_PC else str(m.data2)
-            vals = [str(i + 1), t_lbl, str(m.channel), str(m.data1), d2_txt]
-            for c, txt in enumerate(vals):
-                item = QTableWidgetItem(txt)
-                item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-                self.table.setItem(i, c, item)
-        if 0 <= sel < len(self._messages):
-            self.table.selectRow(sel)
+        if not self._messages:
+            self.table.setRowCount(0)
+            self.stack.setCurrentWidget(self.empty_lbl)
+        else:
+            self.stack.setCurrentWidget(self.table)
+            self.table.setRowCount(len(self._messages))
+            for i, m in enumerate(self._messages):
+                t_lbl = MSG_TYPE_LABELS.get(m.msg_type, f"Raw({m.msg_type})")
+                d2_txt = "—" if m.msg_type == MSG_TYPE_PC else str(m.data2)
+                vals = [str(i + 1), t_lbl, str(m.channel), str(m.data1), d2_txt]
+                for c, txt in enumerate(vals):
+                    item = QTableWidgetItem(txt)
+                    item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                    self.table.setItem(i, c, item)
+            if not self._dimmed:
+                if 0 <= sel < len(self._messages):
+                    self.table.selectRow(sel)
+                else:
+                    self.table.selectRow(0)
+            else:
+                self.table.clearSelection()
+        self._update_button_states()
+
+    def _update_button_states(self) -> None:
+        row = self.table.currentRow()
+        has_sel = 0 <= row < len(self._messages)
+        self.add_btn.setEnabled(len(self._messages) < SLOTS)
+        self.edit_btn.setEnabled(has_sel)
+        self.del_btn.setEnabled(has_sel)
+        self.up_btn.setEnabled(has_sel and row > 0)
+        self.down_btn.setEnabled(has_sel and row < len(self._messages) - 1)
 
     def _add_msg(self) -> None:
         if len(self._messages) >= SLOTS:
@@ -616,7 +541,9 @@ class BankEditorWidget(QGroupBox):
             return
         dlg = MessageDialog(self)
         if dlg.exec() == QDialog.DialogCode.Accepted:
-            self._messages.append(dlg.get_message())
+            msg = dlg.get_message()
+            self.about_to_change.emit(f"Add {msg.summary()}")
+            self._messages.append(msg)
             self.refresh()
             self.table.selectRow(len(self._messages) - 1)
             self.changed.emit()
@@ -627,7 +554,9 @@ class BankEditorWidget(QGroupBox):
             return
         dlg = MessageDialog(self, existing=self._messages[row])
         if dlg.exec() == QDialog.DialogCode.Accepted:
-            self._messages[row] = dlg.get_message()
+            msg = dlg.get_message()
+            self.about_to_change.emit(f"Edit message #{row + 1}")
+            self._messages[row] = msg
             self.refresh()
             self.table.selectRow(row)
             self.changed.emit()
@@ -636,6 +565,8 @@ class BankEditorWidget(QGroupBox):
         row = self.table.currentRow()
         if row < 0 or row >= len(self._messages):
             return
+        removed = self._messages[row]
+        self.about_to_change.emit(f"Remove {removed.summary()}")
         self._messages.pop(row)
         self.refresh()
         self.changed.emit()
@@ -645,6 +576,7 @@ class BankEditorWidget(QGroupBox):
         target = row + delta
         if row < 0 or not (0 <= target < len(self._messages)):
             return
+        self.about_to_change.emit("Reorder messages")
         self._messages[row], self._messages[target] = self._messages[target], self._messages[row]
         self.refresh()
         self.table.selectRow(target)
@@ -654,17 +586,20 @@ class BankEditorWidget(QGroupBox):
 # ------------------------------------------------------------------ Main Window
 
 class ChocolateMainWindow(QMainWindow):
-    """Main desktop application window for M-VAVE Chocolate Studio."""
+    """Streamlined, accessible desktop application for M-VAVE Chocolate Studio."""
 
     def __init__(
         self,
         store: ProfileStore,
         device_path: str | None = None,
         offline: bool = False,
+        theme_name: str = "dark",
     ):
         super().__init__()
         self.store = store
         self.device_path = device_path
+        self.theme_name = theme_name
+        self.tokens: ThemeTokens = DARK_TOKENS
 
         self.connected = False
         self.firmware = "-"
@@ -675,16 +610,26 @@ class ChocolateMainWindow(QMainWindow):
         self.current_group = 1
         self.current_pedal_idx = 0
         self._updating_ui = False
+
+        self._undo_stack: list[tuple[DeviceConfig, str]] = []
+        self._redo_stack: list[tuple[DeviceConfig, str]] = []
+        self._copied_pedal: PedalConfig | None = None
+        self._all_profiles: list[ProfileInfo] = []
+
         self.monitor_worker: MonitorWorker | None = None
+        self._monitor_count = 0
 
         self.setWindowTitle(f"M-VAVE Chocolate Studio v{__version__}")
-        self.resize(1160, 760)
+        self.resize(1180, 770)
+        self.setMinimumSize(940, 620)
         self._build_ui()
+        self._setup_shortcuts()
+        self._apply_window_theme(theme_name)
         self._refresh_profile_list()
 
         if offline:
             self._sync_ui_from_config()
-            self.statusBar().showMessage("Started in offline mode.")
+            self.statusBar().showMessage("Started in offline mode — load or create a profile to edit.")
         else:
             self.connect_and_read()
 
@@ -694,89 +639,143 @@ class ChocolateMainWindow(QMainWindow):
         central = QWidget()
         self.setCentralWidget(central)
         root = QVBoxLayout(central)
-        root.setContentsMargins(10, 10, 10, 6)
-        root.setSpacing(8)
+        root.setContentsMargins(12, 10, 12, 8)
+        root.setSpacing(10)
 
-        # Top connection & action bar
+        # ---- Top Toolbar (clean hierarchy: Status | Undo/Redo | Read | Write | Menu)
         top_bar = QHBoxLayout()
-        self.conn_badge = QLabel("● Disconnected")
-        self.conn_badge.setStyleSheet("font-weight: 700; color: #9ca3af; padding: 4px 8px;")
+        top_bar.setSpacing(8)
+        self.conn_badge = QLabel("● Offline")
         self.mod_badge = QLabel("")
-        self.mod_badge.setStyleSheet("font-weight: 700; color: #f59e0b; padding: 4px 8px;")
 
-        self.connect_btn = QPushButton("Connect / Refresh")
-        self.read_btn = QPushButton("Read Pedal")
+        self.undo_btn = QPushButton("↶ Undo")
+        self.undo_btn.setToolTip("Undo last edit (Ctrl+Z)")
+        self.redo_btn = QPushButton("↷ Redo")
+        self.redo_btn.setToolTip("Redo edit (Ctrl+Shift+Z)")
+        self.read_btn = QPushButton("Read")
+        self.read_btn.setToolTip("Re-read current configuration from pedal (Ctrl+R)")
         self.write_btn = QPushButton("Preview && Write")
         self.write_btn.setObjectName("primaryBtn")
-        self.backup_btn = QPushButton("Backup .bin")
-        self.restore_btn = QPushButton("Restore .bin")
+        self.write_btn.setToolTip("Preview diff, auto-backup, and write to pedal (Ctrl+Shift+W)")
+
+        self.menu_btn = QPushButton("More ▾")
+        self.more_menu = QMenu(self)
+        self.act_connect = QAction("Connect / Refresh USB", self)
+        self.act_backup = QAction("Backup Full Memory (.bin)...", self)
+        self.act_restore = QAction("Restore Backup (.bin)...", self)
+        self.act_theme = QAction("Switch to Light Theme", self)
+        self.act_shortcuts = QAction("Keyboard Shortcuts (F1)", self)
+        self.more_menu.addAction(self.act_connect)
+        self.more_menu.addSeparator()
+        self.more_menu.addAction(self.act_backup)
+        self.more_menu.addAction(self.act_restore)
+        self.more_menu.addSeparator()
+        self.more_menu.addAction(self.act_theme)
+        self.more_menu.addAction(self.act_shortcuts)
+        self.menu_btn.setMenu(self.more_menu)
 
         top_bar.addWidget(self.conn_badge)
         top_bar.addWidget(self.mod_badge)
         top_bar.addStretch()
-        for btn in (self.connect_btn, self.read_btn, self.write_btn, self.backup_btn, self.restore_btn):
-            top_bar.addWidget(btn)
+        for w in (self.undo_btn, self.redo_btn, self.read_btn, self.write_btn, self.menu_btn):
+            top_bar.addWidget(w)
         root.addLayout(top_bar)
 
-        sep = QFrame()
-        sep.setFrameShape(QFrame.Shape.HLine)
-        sep.setStyleSheet("color: #2b303b;")
-        root.addWidget(sep)
-
-        # Main splitter: Left = Profiles, Right = Tabs
+        # ---- Main Splitter: Left = Profiles Sidebar, Right = Workspace Tabs
         splitter = QSplitter(Qt.Orientation.Horizontal)
+        splitter.setHandleWidth(8)
         root.addWidget(splitter, 1)
 
-        # Left panel: Profiles
+        # Left Panel: Streamlined Profiles Sidebar
         prof_panel = QGroupBox("Profiles")
         prof_layout = QVBoxLayout(prof_panel)
+        prof_layout.setSpacing(8)
+
+        self.profile_filter = QLineEdit()
+        self.profile_filter.setPlaceholderText("Filter profiles...")
+        self.profile_filter.setClearButtonEnabled(True)
+        prof_layout.addWidget(self.profile_filter)
+
         self.profile_list = QListWidget()
         self.profile_list.setWordWrap(True)
+        self.profile_list.setSpacing(3)
         self.profile_list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.profile_list.itemDoubleClicked.connect(self._load_selected_profile)
         prof_layout.addWidget(self.profile_list, 1)
 
-        p_row1 = QHBoxLayout()
+        p_row = QHBoxLayout()
+        p_row.setSpacing(6)
         self.load_prof_btn = QPushButton("Load")
-        self.save_prof_btn = QPushButton("Save As...")
+        self.load_prof_btn.setToolTip("Load selected profile into editor (does not write to pedal)")
+        self.save_prof_btn = QPushButton("Save...")
         self.save_prof_btn.setObjectName("primaryBtn")
-        p_row1.addWidget(self.load_prof_btn)
-        p_row1.addWidget(self.save_prof_btn)
-        prof_layout.addLayout(p_row1)
+        self.save_prof_btn.setToolTip("Save current editor state as a profile (Ctrl+S)")
 
-        p_row2 = QHBoxLayout()
-        self.new_prof_btn = QPushButton("New")
-        self.ren_prof_btn = QPushButton("Rename")
-        self.del_prof_btn = QPushButton("Delete")
-        self.del_prof_btn.setObjectName("dangerBtn")
-        p_row2.addWidget(self.new_prof_btn)
-        p_row2.addWidget(self.ren_prof_btn)
-        p_row2.addWidget(self.del_prof_btn)
-        prof_layout.addLayout(p_row2)
+        self.prof_more_btn = QPushButton("⋯")
+        self.prof_more_btn.setToolTip("More profile actions")
+        self.prof_more_btn.setFixedWidth(38)
+        prof_menu = QMenu(self)
+        self.act_prof_new = QAction("New Blank Template", self)
+        self.act_prof_dup = QAction("Duplicate Selected", self)
+        self.act_prof_ren = QAction("Rename Selected...", self)
+        self.act_prof_imp = QAction("Import TOML File...", self)
+        self.act_prof_exp = QAction("Export Current as TOML...", self)
+        self.act_prof_del = QAction("Delete Selected...", self)
+        prof_menu.addAction(self.act_prof_new)
+        prof_menu.addAction(self.act_prof_dup)
+        prof_menu.addAction(self.act_prof_ren)
+        prof_menu.addSeparator()
+        prof_menu.addAction(self.act_prof_imp)
+        prof_menu.addAction(self.act_prof_exp)
+        prof_menu.addSeparator()
+        prof_menu.addAction(self.act_prof_del)
+        self.prof_more_btn.setMenu(prof_menu)
 
-        p_row3 = QHBoxLayout()
-        self.import_toml_btn = QPushButton("Import TOML")
-        self.export_toml_btn = QPushButton("Export TOML")
-        p_row3.addWidget(self.import_toml_btn)
-        p_row3.addWidget(self.export_toml_btn)
-        prof_layout.addLayout(p_row3)
+        p_row.addWidget(self.load_prof_btn, 1)
+        p_row.addWidget(self.save_prof_btn, 1)
+        p_row.addWidget(self.prof_more_btn)
+        prof_layout.addLayout(p_row)
 
-        prof_panel.setMinimumWidth(240)
-        prof_panel.setMaximumWidth(320)
+        prof_panel.setMinimumWidth(230)
+        prof_panel.setMaximumWidth(310)
         splitter.addWidget(prof_panel)
 
-        # Right panel: Tabs
+        # Right Panel: Workspace Tabs
         self.tabs = QTabWidget()
         splitter.addWidget(self.tabs)
         splitter.setStretchFactor(1, 1)
 
-        # Tab 1: Pedals & Banks
+        # ---- Tab 1: Pedals & Banks
         pedals_tab = QWidget()
         pt_layout = QVBoxLayout(pedals_tab)
+        pt_layout.setContentsMargins(12, 12, 12, 12)
+        pt_layout.setSpacing(10)
 
-        # Group / Model bar
-        gm_bar = QHBoxLayout()
-        self.model_label = QLabel("Model:")
+        # Contextual banner (shown only when Global Mode != Advanced Custom Mode)
+        self.context_banner = QFrame()
+        self.context_banner.setObjectName("contextBanner")
+        cb_layout = QHBoxLayout(self.context_banner)
+        cb_layout.setContentsMargins(10, 6, 10, 6)
+        self.context_banner_lbl = QLabel("")
+        self.context_banner_lbl.setObjectName("contextBannerText")
+        self.context_banner_lbl.setWordWrap(True)
+        self.context_switch_btn = QPushButton("Switch to Advanced Custom Mode")
+        self.context_switch_btn.setObjectName("bannerBtn")
+        cb_layout.addWidget(self.context_banner_lbl, 1)
+        cb_layout.addWidget(self.context_switch_btn)
+        self.context_banner.setVisible(False)
+        pt_layout.addWidget(self.context_banner)
+
+        # Visual Hardware Pedalboard Chassis
+        chassis = QFrame()
+        chassis.setObjectName("pedalChassis")
+        ch_layout = QVBoxLayout(chassis)
+        ch_layout.setContentsMargins(14, 10, 14, 12)
+        ch_layout.setSpacing(10)
+
+        ch_top = QHBoxLayout()
+        self.chassis_brand_lbl = QLabel("M-VAVE CHOCOLATE")
+        self.chassis_brand_lbl.setStyleSheet("font-weight: 700; letter-spacing: 1px;")
         self.model_combo = QComboBox()
         self.model_combo.addItem("M-VAVE Chocolate", "chocolate")
         self.model_combo.addItem("M-VAVE Chocolate Plus", "plus")
@@ -784,48 +783,64 @@ class ChocolateMainWindow(QMainWindow):
         self.group_combo = QComboBox()
         for g in range(1, 9):
             self.group_combo.addItem(f"Group {g}", g)
-        gm_bar.addWidget(self.model_label)
-        gm_bar.addWidget(self.model_combo)
-        gm_bar.addSpacing(16)
-        gm_bar.addWidget(self.group_label)
-        gm_bar.addWidget(self.group_combo)
-        gm_bar.addStretch()
-        pt_layout.addLayout(gm_bar)
+        self.chassis_led_lbl = QLabel("09 · ADV")
+        self.chassis_led_lbl.setObjectName("chassisLedDisplay")
+        self.chassis_led_lbl.setToolTip("Current Global Mode")
 
-        # Visual 4-footswitch strip
+        ch_top.addWidget(self.chassis_brand_lbl)
+        ch_top.addSpacing(8)
+        ch_top.addWidget(self.model_combo)
+        ch_top.addWidget(self.group_label)
+        ch_top.addWidget(self.group_combo)
+        ch_top.addStretch()
+        ch_top.addWidget(self.chassis_led_lbl)
+        ch_layout.addLayout(ch_top)
+
         fs_row = QHBoxLayout()
+        fs_row.setSpacing(10)
         self.pedal_buttons: list[QPushButton] = []
         for idx, name in enumerate(PEDALS):
             btn = QPushButton(f"Pedal {name}")
             btn.setProperty("footswitch", True)
             btn.setProperty("selected", idx == 0)
+            btn.setCursor(Qt.CursorShape.PointingHandCursor)
             btn.clicked.connect(lambda _checked=False, i=idx: self._select_pedal(i))
             fs_row.addWidget(btn, 1)
             self.pedal_buttons.append(btn)
-        pt_layout.addLayout(fs_row)
+        ch_layout.addLayout(fs_row)
+        pt_layout.addWidget(chassis)
 
-        # Working mode selector
+        # Pedal Inspector Row (Pedal title | Working Mode | Copy / Paste)
         wm_row = QHBoxLayout()
+        wm_row.setSpacing(8)
         self.pedal_title_lbl = QLabel("Pedal A")
-        self.pedal_title_lbl.setStyleSheet("font-size: 15px; font-weight: 700; color: #93c5fd;")
+        self.pedal_title_lbl.setStyleSheet("font-size: 15px; font-weight: 700;")
         wm_row.addWidget(self.pedal_title_lbl)
-        wm_row.addSpacing(12)
-        wm_row.addWidget(QLabel("Working Mode:"))
+        wm_row.addSpacing(8)
+        wm_row.addWidget(QLabel("Behavior:"))
         self.wm_combo = QComboBox()
         for code, (_, label, _, _) in sorted(WORKING_MODES.items()):
-            self.wm_combo.addItem(f"{label} ({code})", code)
+            self.wm_combo.addItem(f"{label}  ·  #{code}", code)
         self.wm_combo.setMinimumWidth(260)
         wm_row.addWidget(self.wm_combo)
         wm_row.addStretch()
+
+        self.copy_pedal_btn = QPushButton("Copy Pedal")
+        self.copy_pedal_btn.setToolTip("Copy current pedal's working mode and banks")
+        self.paste_pedal_btn = QPushButton("Paste Pedal")
+        self.paste_pedal_btn.setToolTip("Paste copied pedal into the currently selected switch")
+        self.paste_pedal_btn.setEnabled(False)
+        wm_row.addWidget(self.copy_pedal_btn)
+        wm_row.addWidget(self.paste_pedal_btn)
         pt_layout.addLayout(wm_row)
 
         self.wm_desc_lbl = QLabel("")
-        self.wm_desc_lbl.setStyleSheet("color: #9ca3af; font-style: italic; padding-left: 4px;")
         self.wm_desc_lbl.setWordWrap(True)
         pt_layout.addWidget(self.wm_desc_lbl)
 
-        # Bank A / Bank B side by side
+        # Bank A & Bank B side by side
         banks_row = QHBoxLayout()
+        banks_row.setSpacing(10)
         self.bank_a_editor = BankEditorWidget("Bank A")
         self.bank_b_editor = BankEditorWidget("Bank B")
         banks_row.addWidget(self.bank_a_editor, 1)
@@ -834,15 +849,21 @@ class ChocolateMainWindow(QMainWindow):
 
         self.tabs.addTab(pedals_tab, "Pedals && Banks")
 
-        # Tab 2: Global & External Interface
+        # ---- Tab 2: Global & External Interface (Progressive Disclosure)
         global_tab = QWidget()
         gt_layout = QVBoxLayout(global_tab)
+        gt_layout.setContentsMargins(12, 12, 12, 12)
+        gt_layout.setSpacing(10)
 
-        g_box = QGroupBox("Device && Global Settings")
-        g_form = QFormLayout(g_box)
+        g_box = QGroupBox("Device && Global Mode")
+        self.g_form = QFormLayout(g_box)
+        self.g_form.setSpacing(10)
+
         self.global_mode_combo = QComboBox()
+        self.global_mode_desc_lbl = QLabel("")
+        self.global_mode_desc_lbl.setWordWrap(True)
         self.desc_edit = QLineEdit()
-        self.desc_edit.setPlaceholderText("Optional profile description (e.g. HeadRush MX5 live rig)")
+        self.desc_edit.setPlaceholderText("Optional notes for this profile (e.g. HeadRush MX5 live rig)")
         self.interface_combo = QComboBox()
         self.interface_combo.addItem("Expression Pedal (0)", 0)
         self.interface_combo.addItem("TRS-MIDI (1)", 1)
@@ -850,29 +871,28 @@ class ChocolateMainWindow(QMainWindow):
         self.max_groups_spin.setRange(1, 8)
         self.cur_group_spin = QSpinBox()
         self.cur_group_spin.setRange(1, 8)
-        self.polarity_check = QCheckBox("Enable Polarity Reversal (Chocolate Plus)")
+        self.polarity_check = QCheckBox("Enable Polarity Reversal")
 
-        g_form.addRow("Global Mode:", self.global_mode_combo)
-        self.global_mode_desc_lbl = QLabel("")
-        self.global_mode_desc_lbl.setStyleSheet("color: #9ca3af; font-style: italic;")
-        self.global_mode_desc_lbl.setWordWrap(True)
-        g_form.addRow("", self.global_mode_desc_lbl)
-        g_form.addRow("Description:", self.desc_edit)
-        g_form.addRow("External Jack:", self.interface_combo)
-        g_form.addRow("Max Group Count (Plus):", self.max_groups_spin)
-        g_form.addRow("Current Group (Plus):", self.cur_group_spin)
-        g_form.addRow("", self.polarity_check)
+        self.g_form.addRow("Global Mode:", self.global_mode_combo)
+        self.g_form.addRow("", self.global_mode_desc_lbl)
+        self.g_form.addRow("Profile Notes:", self.desc_edit)
+        self.g_form.addRow("External Jack:", self.interface_combo)
+        self.g_form.addRow("Max Group Count:", self.max_groups_spin)
+        self.g_form.addRow("Current Group:", self.cur_group_spin)
+        self.g_form.addRow("Expression Polarity:", self.polarity_check)
         gt_layout.addWidget(g_box)
 
-        # Custom Control (Mode 7) panel for Chocolate
+        # Custom Control (Mode 7) panel — Chocolate only
         self.cc_box = QGroupBox("Custom Control (Mode 7 — Simple CC per Footswitch)")
         cc_row = QHBoxLayout(self.cc_box)
+        cc_row.setSpacing(12)
         self.cc_spins: list[QSpinBox] = []
         self.cc_toggles: list[QCheckBox] = []
         for name in PEDALS:
             sub_box = QVBoxLayout()
+            sub_box.setSpacing(6)
             lbl = QLabel(f"Pedal {name}")
-            lbl.setStyleSheet("font-weight: 700; color: #93c5fd;")
+            lbl.setStyleSheet("font-weight: 700;")
             spin = QSpinBox()
             spin.setRange(0, 127)
             spin.setPrefix("CC ")
@@ -886,21 +906,31 @@ class ChocolateMainWindow(QMainWindow):
             self.cc_toggles.append(chk)
         gt_layout.addWidget(self.cc_box)
 
+        # Expression / TRS-MIDI codes
         c_box = QGroupBox("Expression Pedal / TRS-MIDI Codes (up to 16)")
         c_layout = QVBoxLayout(c_box)
+        c_layout.setSpacing(8)
+        self.codes_stack = QStackedWidget()
+        self.codes_empty_lbl = QLabel("No Expression / TRS-MIDI mappings configured. Click '+ Add Code' to add one.")
+        self.codes_empty_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.codes_table = QTableWidget(0, 5)
         self.codes_table.setHorizontalHeaderLabels(["#", "Channel", "CC #", "Loose", "Step On"])
         self.codes_table.verticalHeader().setVisible(False)
         self.codes_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self.codes_table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
         self.codes_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.codes_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.codes_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
-        c_layout.addWidget(self.codes_table)
+        self.codes_table.doubleClicked.connect(self._edit_code)
+        self.codes_table.itemSelectionChanged.connect(self._update_code_buttons)
+        self.codes_stack.addWidget(self.codes_empty_lbl)
+        self.codes_stack.addWidget(self.codes_table)
+        c_layout.addWidget(self.codes_stack, 1)
 
         c_btns = QHBoxLayout()
-        self.add_code_btn = QPushButton("Add Code")
-        self.edit_code_btn = QPushButton("Edit Code")
-        self.del_code_btn = QPushButton("Remove Code")
+        self.add_code_btn = QPushButton("+ Add Code")
+        self.edit_code_btn = QPushButton("Edit")
+        self.del_code_btn = QPushButton("Remove")
         c_btns.addWidget(self.add_code_btn)
         c_btns.addWidget(self.edit_code_btn)
         c_btns.addWidget(self.del_code_btn)
@@ -910,13 +940,20 @@ class ChocolateMainWindow(QMainWindow):
 
         self.tabs.addTab(global_tab, "Global && Interface")
 
-        # Tab 3: TOML Preview & Diff
+        # ---- Tab 3: TOML & Diff
         preview_tab = QWidget()
         pv_layout = QVBoxLayout(preview_tab)
+        pv_layout.setContentsMargins(12, 12, 12, 12)
+        pv_layout.setSpacing(10)
         pv_split = QSplitter(Qt.Orientation.Vertical)
 
         toml_box = QGroupBox("Generated TOML Profile")
         tb_layout = QVBoxLayout(toml_box)
+        tb_top = QHBoxLayout()
+        tb_top.addStretch()
+        self.copy_toml_btn = QPushButton("Copy TOML")
+        tb_top.addWidget(self.copy_toml_btn)
+        tb_layout.addLayout(tb_top)
         self.toml_preview = QPlainTextEdit()
         self.toml_preview.setReadOnly(True)
         self.toml_preview.setFont(QFont("monospace", 10))
@@ -930,13 +967,17 @@ class ChocolateMainWindow(QMainWindow):
         self.diff_preview.setFont(QFont("monospace", 10))
         db_layout.addWidget(self.diff_preview)
         pv_split.addWidget(diff_box)
+        pv_split.setSizes([420, 180])
 
         pv_layout.addWidget(pv_split)
         self.tabs.addTab(preview_tab, "TOML && Diff")
 
-        # Tab 4: Live MIDI Monitor
+        # ---- Tab 4: Live MIDI Monitor
         mon_tab = QWidget()
         mon_layout = QVBoxLayout(mon_tab)
+        mon_layout.setContentsMargins(12, 12, 12, 12)
+        mon_layout.setSpacing(10)
+
         mon_bar = QHBoxLayout()
         self.mon_start_btn = QPushButton("Start Monitor")
         self.mon_start_btn.setObjectName("primaryBtn")
@@ -945,68 +986,157 @@ class ChocolateMainWindow(QMainWindow):
         self.mon_clear_btn = QPushButton("Clear")
         self.mon_raw_chk = QCheckBox("Show raw hex bytes")
         self.mon_raw_chk.setChecked(True)
+        self.mon_count_lbl = QLabel("Events: 0")
         mon_bar.addWidget(self.mon_start_btn)
         mon_bar.addWidget(self.mon_stop_btn)
         mon_bar.addWidget(self.mon_clear_btn)
         mon_bar.addSpacing(12)
         mon_bar.addWidget(self.mon_raw_chk)
         mon_bar.addStretch()
+        mon_bar.addWidget(self.mon_count_lbl)
         mon_layout.addLayout(mon_bar)
-
-        self.mon_info_lbl = QLabel(
-            "Press footswitches on your connected M-VAVE Chocolate to inspect the exact MIDI messages emitted."
-        )
-        self.mon_info_lbl.setStyleSheet("color: #9ca3af;")
-        mon_layout.addWidget(self.mon_info_lbl)
 
         self.mon_log = QPlainTextEdit()
         self.mon_log.setReadOnly(True)
         self.mon_log.setFont(QFont("monospace", 10))
+        self.mon_log.setPlaceholderText(
+            "Click 'Start Monitor' and press footswitches A, B, C, or D on your M-VAVE Chocolate "
+            "to inspect the exact MIDI messages emitted in real time."
+        )
         mon_layout.addWidget(self.mon_log, 1)
         self.tabs.addTab(mon_tab, "Live MIDI Monitor")
 
         self.setStatusBar(QStatusBar())
 
-        # Wire signals
-        self.connect_btn.clicked.connect(self.connect_and_read)
+        # ---- Signal Connections
+        self.undo_btn.clicked.connect(self._undo)
+        self.redo_btn.clicked.connect(self._redo)
         self.read_btn.clicked.connect(self.connect_and_read)
         self.write_btn.clicked.connect(self._open_write_dialog)
-        self.backup_btn.clicked.connect(self._do_backup)
-        self.restore_btn.clicked.connect(self._do_restore)
 
+        self.act_connect.triggered.connect(self.connect_and_read)
+        self.act_backup.triggered.connect(self._do_backup)
+        self.act_restore.triggered.connect(self._do_restore)
+        self.act_theme.triggered.connect(self._toggle_theme)
+        self.act_shortcuts.triggered.connect(self._show_shortcuts)
+
+        self.profile_filter.textChanged.connect(self._apply_profile_filter)
         self.load_prof_btn.clicked.connect(self._load_selected_profile)
         self.save_prof_btn.clicked.connect(self._save_profile_dialog)
-        self.new_prof_btn.clicked.connect(self._new_empty_config)
-        self.ren_prof_btn.clicked.connect(self._rename_selected_profile)
-        self.del_prof_btn.clicked.connect(self._delete_selected_profile)
-        self.import_toml_btn.clicked.connect(self._import_toml)
-        self.export_toml_btn.clicked.connect(self._export_toml)
+        self.act_prof_new.triggered.connect(self._new_empty_config)
+        self.act_prof_dup.triggered.connect(self._duplicate_selected_profile)
+        self.act_prof_ren.triggered.connect(self._rename_selected_profile)
+        self.act_prof_imp.triggered.connect(self._import_toml)
+        self.act_prof_exp.triggered.connect(self._export_toml)
+        self.act_prof_del.triggered.connect(self._delete_selected_profile)
 
+        self.context_switch_btn.clicked.connect(self._switch_to_advanced_mode)
         self.model_combo.currentIndexChanged.connect(self._on_model_changed)
         self.group_combo.currentIndexChanged.connect(self._on_group_changed)
         self.wm_combo.currentIndexChanged.connect(self._on_wm_changed)
+        self.copy_pedal_btn.clicked.connect(self._copy_current_pedal)
+        self.paste_pedal_btn.clicked.connect(self._paste_into_current_pedal)
+
+        self.bank_a_editor.about_to_change.connect(self._push_undo)
+        self.bank_b_editor.about_to_change.connect(self._push_undo)
         self.bank_a_editor.changed.connect(self._on_config_edited)
         self.bank_b_editor.changed.connect(self._on_config_edited)
 
         self.global_mode_combo.currentIndexChanged.connect(self._on_global_changed)
-        self.desc_edit.textChanged.connect(self._on_global_changed)
+        self.desc_edit.editingFinished.connect(self._on_desc_committed)
         self.interface_combo.currentIndexChanged.connect(self._on_global_changed)
         self.max_groups_spin.valueChanged.connect(self._on_global_changed)
         self.cur_group_spin.valueChanged.connect(self._on_global_changed)
         self.polarity_check.stateChanged.connect(self._on_global_changed)
-
-        self.add_code_btn.clicked.connect(self._add_code)
-        self.edit_code_btn.clicked.connect(self._edit_code)
-        self.del_code_btn.clicked.connect(self._del_code)
-
         for spin in self.cc_spins:
             spin.valueChanged.connect(self._on_global_changed)
         for chk in self.cc_toggles:
             chk.stateChanged.connect(self._on_global_changed)
 
+        self.add_code_btn.clicked.connect(self._add_code)
+        self.edit_code_btn.clicked.connect(self._edit_code)
+        self.del_code_btn.clicked.connect(self._del_code)
+        self.copy_toml_btn.clicked.connect(self._copy_toml)
+
         self.mon_start_btn.clicked.connect(self._start_monitor)
         self.mon_stop_btn.clicked.connect(self._stop_monitor)
-        self.mon_clear_btn.clicked.connect(self.mon_log.clear)
+        self.mon_clear_btn.clicked.connect(self._clear_monitor)
+
+    def _setup_shortcuts(self) -> None:
+        QShortcut(QKeySequence.StandardKey.Undo, self, activated=self._undo)
+        QShortcut(QKeySequence("Ctrl+Shift+Z"), self, activated=self._redo)
+        QShortcut(QKeySequence.StandardKey.Save, self, activated=self._save_profile_dialog)
+        QShortcut(QKeySequence("Ctrl+Shift+W"), self, activated=self._open_write_dialog)
+        QShortcut(QKeySequence("Ctrl+R"), self, activated=self.connect_and_read)
+        QShortcut(QKeySequence("F1"), self, activated=self._show_shortcuts)
+        for i in range(4):
+            QShortcut(QKeySequence(f"Ctrl+{i + 1}"), self, activated=lambda idx=i: self.tabs.setCurrentIndex(idx))
+        for i, letter in enumerate(PEDALS):
+            QShortcut(QKeySequence(f"Alt+{letter}"), self, activated=lambda idx=i: self._select_pedal(idx))
+
+    # ------------------------------------------------------------------ Theme
+
+    def _apply_window_theme(self, theme_name: str) -> None:
+        app = QApplication.instance()
+        if app is not None:
+            self.tokens = apply_theme(app, theme_name)
+        self.theme_name = self.tokens.name
+        self.act_theme.setText("Switch to Light Theme" if self.theme_name == "dark" else "Switch to Dark Theme")
+        muted = f"color: {self.tokens.text_muted}; font-style: italic;"
+        self.wm_desc_lbl.setStyleSheet(muted + " padding-left: 2px;")
+        self.global_mode_desc_lbl.setStyleSheet(muted)
+        self.codes_empty_lbl.setStyleSheet(muted + " padding: 14px;")
+        self.mon_count_lbl.setStyleSheet(f"color: {self.tokens.text_muted}; font-weight: 600;")
+        self.bank_a_editor.apply_muted_style(self.tokens.text_muted)
+        self.bank_b_editor.apply_muted_style(self.tokens.text_muted)
+        self._update_status_badges()
+
+    def _toggle_theme(self) -> None:
+        next_theme = "light" if self.theme_name == "dark" else "dark"
+        self._apply_window_theme(next_theme)
+        self.statusBar().showMessage(f"Switched to {next_theme.title()} theme.")
+
+    def _show_shortcuts(self) -> None:
+        ShortcutsDialog(self).exec()
+
+    # ------------------------------------------------------------------ Undo / Redo
+
+    def _push_undo(self, label: str) -> None:
+        self._undo_stack.append((copy.deepcopy(self.config), label))
+        if len(self._undo_stack) > MAX_UNDO_STEPS:
+            self._undo_stack.pop(0)
+        self._redo_stack.clear()
+        self._update_undo_buttons()
+
+    def _undo(self) -> None:
+        if not self._undo_stack:
+            return
+        prev_cfg, label = self._undo_stack.pop()
+        self._redo_stack.append((copy.deepcopy(self.config), label))
+        self.config = prev_cfg
+        self._sync_ui_from_config()
+        self.statusBar().showMessage(f"Undone: {label}")
+
+    def _redo(self) -> None:
+        if not self._redo_stack:
+            return
+        next_cfg, label = self._redo_stack.pop()
+        self._undo_stack.append((copy.deepcopy(self.config), label))
+        self.config = next_cfg
+        self._sync_ui_from_config()
+        self.statusBar().showMessage(f"Redone: {label}")
+
+    def _update_undo_buttons(self) -> None:
+        self.undo_btn.setEnabled(bool(self._undo_stack))
+        self.redo_btn.setEnabled(bool(self._redo_stack))
+        if self._undo_stack:
+            self.undo_btn.setToolTip(f"Undo: {self._undo_stack[-1][1]} (Ctrl+Z)")
+        else:
+            self.undo_btn.setToolTip("Nothing to undo (Ctrl+Z)")
+        if self._redo_stack:
+            self.redo_btn.setToolTip(f"Redo: {self._redo_stack[-1][1]} (Ctrl+Shift+Z)")
+        else:
+            self.redo_btn.setToolTip("Nothing to redo (Ctrl+Shift+Z)")
 
     # ------------------------------------------------------------------ Live Monitor
 
@@ -1015,7 +1145,7 @@ class ChocolateMainWindow(QMainWindow):
             return
         self.mon_start_btn.setEnabled(False)
         self.mon_stop_btn.setEnabled(True)
-        self.mon_log.appendPlainText("--- Monitor started (press footswitches on your pedal) ---")
+        self.mon_log.appendPlainText("--- Monitor started ---")
         self.monitor_worker = MonitorWorker(self.device_path)
         self.monitor_worker.event_received.connect(self._on_midi_event)
         self.monitor_worker.failed.connect(self._on_monitor_error)
@@ -1027,11 +1157,20 @@ class ChocolateMainWindow(QMainWindow):
             self.monitor_worker.stop()
             self.monitor_worker.wait(1500)
 
+    def _clear_monitor(self) -> None:
+        self.mon_log.clear()
+        self._monitor_count = 0
+        self.mon_count_lbl.setText("Events: 0")
+
     def _on_midi_event(self, ev: MidiEvent) -> None:
+        self._monitor_count += 1
+        self.mon_count_lbl.setText(f"Events: {self._monitor_count}")
         ts = time.strftime("%H:%M:%S", time.localtime(ev.timestamp))
         ms = int((ev.timestamp % 1.0) * 1000)
+        summary = ev.summary()
         raw_s = f"   [{ev.raw.hex(' ').upper()}]" if self.mon_raw_chk.isChecked() else ""
-        self.mon_log.appendPlainText(f"{ts}.{ms:03d}  {ev.summary()}{raw_s}")
+        line = f"{ts}.{ms:03d}  {summary:<26}{raw_s}".rstrip()
+        self.mon_log.appendPlainText(line)
 
     def _on_monitor_error(self, err: str) -> None:
         self.mon_log.appendPlainText(f"Error: {err}")
@@ -1040,7 +1179,24 @@ class ChocolateMainWindow(QMainWindow):
         self.mon_start_btn.setEnabled(True)
         self.mon_stop_btn.setEnabled(False)
 
+    def _pending_changes(self) -> list[str]:
+        if self.connected and self.device_cfg is not None:
+            return diff_configs(self.device_cfg, self.config)
+        return []
+
     def closeEvent(self, event) -> None:
+        changes = self._pending_changes()
+        if changes:
+            reply = QMessageBox.question(
+                self,
+                "Unsaved Changes",
+                f"You have {len(changes)} change(s) not yet written to your pedal.\n\nClose without writing?",
+                QMessageBox.StandardButton.Discard | QMessageBox.StandardButton.Cancel,
+                QMessageBox.StandardButton.Cancel,
+            )
+            if reply != QMessageBox.StandardButton.Discard:
+                event.ignore()
+                return
         self._stop_monitor()
         super().closeEvent(event)
 
@@ -1054,21 +1210,17 @@ class ChocolateMainWindow(QMainWindow):
                 self.device_mem = bytearray(mem)
                 self.device_cfg = decode_memory(dev.model, mem)
                 self.config = copy.deepcopy(self.device_cfg)
+                self._undo_stack.clear()
+                self._redo_stack.clear()
                 self.connected = True
                 self.firmware = dev.firmware
                 self.port_label = f"{dev.path} ({dev.transport.transport_name})"
                 self.current_group = self.config.current_group or 1
-                self.conn_badge.setText(
-                    f"● Connected: {dev.model.title} fw {dev.firmware} ({dev.path})"
-                )
-                self.conn_badge.setStyleSheet("font-weight: 700; color: #10b981; padding: 4px 8px;")
-                self.statusBar().showMessage(f"Read {len(mem)} bytes from {dev.model.title}.")
+                self.statusBar().showMessage(f"Read {len(mem)} bytes from {dev.model.title} (fw {dev.firmware}).")
         except ChocolateError as exc:
             self.connected = False
             self.device_mem = None
             self.device_cfg = None
-            self.conn_badge.setText("● Offline (no pedal connected)")
-            self.conn_badge.setStyleSheet("font-weight: 700; color: #9ca3af; padding: 4px 8px;")
             self.statusBar().showMessage(f"Offline: {exc}")
         self._sync_ui_from_config()
 
@@ -1077,8 +1229,8 @@ class ChocolateMainWindow(QMainWindow):
         try:
             with open_pedal(self.device_path) as dev:
                 mem = dev.read_all(verify=True)
-                default_path = str(self.store.backups_dir / f"{dev.model.key}-backup.bin")
                 self.store.ensure_dirs()
+                default_path = str(self.store.backups_dir / f"{dev.model.key}-backup.bin")
                 path, _ = QFileDialog.getSaveFileName(
                     self, "Save Verified Pedal Backup", default_path, "Binary Backups (*.bin)"
                 )
@@ -1086,11 +1238,14 @@ class ChocolateMainWindow(QMainWindow):
                     return
                 saved = self.store.save_backup(dev.model, mem, path)
                 self.statusBar().showMessage(f"Verified backup saved to {saved}")
-                QMessageBox.information(self, "Backup Saved", f"Verified backup ({len(mem)} bytes) saved to:\n{saved}")
+                QMessageBox.information(
+                    self, "Backup Saved", f"Verified backup ({len(mem)} bytes) saved to:\n{saved}"
+                )
         except ChocolateError as exc:
             QMessageBox.warning(self, "Backup Failed", str(exc))
 
     def _do_restore(self) -> None:
+        self._stop_monitor()
         self.store.ensure_dirs()
         path, _ = QFileDialog.getOpenFileName(
             self, "Select Backup (.bin) to Restore", str(self.store.backups_dir), "Binary Backups (*.bin)"
@@ -1150,21 +1305,45 @@ class ChocolateMainWindow(QMainWindow):
 
     # ------------------------------------------------------------------ UI Sync
 
+    def _update_status_badges(self) -> None:
+        if self.connected:
+            self.conn_badge.setText(f"● {self.config.model.title}  fw {self.firmware}")
+            self.conn_badge.setToolTip(f"Connected on {self.port_label}")
+            self.conn_badge.setStyleSheet(f"font-weight: 700; color: {self.tokens.success}; padding: 4px 6px;")
+        else:
+            self.conn_badge.setText("● Offline")
+            self.conn_badge.setToolTip("No pedal connected — editing offline")
+            self.conn_badge.setStyleSheet(f"font-weight: 700; color: {self.tokens.text_muted}; padding: 4px 6px;")
+
+        changes = self._pending_changes()
+        if changes:
+            self.mod_badge.setText(f"● {len(changes)} Unsaved")
+            self.mod_badge.setStyleSheet(f"font-weight: 700; color: {self.tokens.warning}; padding: 4px 6px;")
+            self.write_btn.setText(f"Preview && Write ({len(changes)})")
+        else:
+            self.mod_badge.setText("")
+            self.write_btn.setText("Preview && Write")
+
     def _sync_ui_from_config(self) -> None:
         self._updating_ui = True
         try:
             model = self.config.model
-            self.model_combo.setEnabled(not self.connected)
+            is_plus = model.groups > 1
+
+            # Chassis header & progressive disclosure
+            self.chassis_brand_lbl.setText(model.title.upper())
+            self.model_combo.setVisible(not self.connected)
             m_idx = self.model_combo.findData(model.key)
             if m_idx >= 0:
                 self.model_combo.setCurrentIndex(m_idx)
 
-            is_plus = model.groups > 1
             self.group_label.setVisible(is_plus)
             self.group_combo.setVisible(is_plus)
-            self.max_groups_spin.setEnabled(is_plus)
-            self.cur_group_spin.setEnabled(is_plus)
-            self.polarity_check.setEnabled(model.polarity_addr is not None)
+
+            # Hide Plus-only rows completely on standard Chocolate (GNOME/KDE HIG progressive disclosure)
+            self.g_form.setRowVisible(self.max_groups_spin, is_plus)
+            self.g_form.setRowVisible(self.cur_group_spin, is_plus)
+            self.g_form.setRowVisible(self.polarity_check, model.polarity_addr is not None)
 
             if is_plus:
                 self.current_group = max(1, min(self.current_group, model.groups))
@@ -1174,13 +1353,42 @@ class ChocolateMainWindow(QMainWindow):
             else:
                 self.current_group = 1
 
-            # Global mode dropdown
+            # Simulated LED display on chassis with crisp short mode codes
+            led_short_map = {
+                "program-change-a": "PC-A",
+                "program-change-b": "PC-B",
+                "program-change-c": "PC-C",
+                "touch-screen": "TOUCH",
+                "keyboard-a": "KEY-A",
+                "keyboard-b": "KEY-B",
+                "multimedia": "MEDIA",
+                "manufacturer-control": "M-VAVE",
+                "custom-control": "CC-MOD",
+                "video-model": "VIDEO",
+                "advanced-custom": "ADV",
+                "custom-keyboard": "C-KEY",
+                "custom": "CUSTOM",
+            }
+            slug = model.global_mode_slug(self.config.global_mode)
+            led_code = led_short_map.get(slug, slug.upper()[:6])
+            self.chassis_led_lbl.setText(f"{self.config.global_mode:02d} · {led_code}")
+
+            # Contextual warning banner when Global Mode != Advanced Custom Mode
+            not_advanced = self.config.global_mode != model.mode_advanced
+            self.context_banner.setVisible(not_advanced)
+            if not_advanced:
+                self.context_banner_lbl.setText(
+                    f"Global Mode is '{model.global_mode_label(self.config.global_mode)}'. "
+                    "Bank settings below only apply in Advanced Custom Mode."
+                )
+
+            # Global mode dropdown (no double parentheses)
             self.global_mode_combo.clear()
             for code, (_, label) in sorted(model.global_modes.items()):
-                self.global_mode_combo.addItem(f"{label} ({code})", code)
+                self.global_mode_combo.addItem(f"{label}  ·  #{code}", code)
             gm_idx = self.global_mode_combo.findData(self.config.global_mode)
             if gm_idx < 0:
-                self.global_mode_combo.addItem(f"Custom Mode ({self.config.global_mode})", self.config.global_mode)
+                self.global_mode_combo.addItem(f"Custom Mode  ·  #{self.config.global_mode}", self.config.global_mode)
                 gm_idx = self.global_mode_combo.count() - 1
             self.global_mode_combo.setCurrentIndex(gm_idx)
             self.global_mode_desc_lbl.setText(model.global_mode_description(self.config.global_mode))
@@ -1201,14 +1409,22 @@ class ChocolateMainWindow(QMainWindow):
                     self.cc_spins[i].setValue(entries[i].cc)
                     self.cc_toggles[i].setChecked(entries[i].toggle)
 
-            # Update footswitch cards
+            # Update visual footswitch pads
             for idx, name in enumerate(PEDALS):
                 pcfg = self.config.pedals.get((self.current_group, idx), PedalConfig())
-                a_sum = ", ".join(m.summary() for m in pcfg.bank_a[:2]) or "(empty)"
-                b_sum = ", ".join(m.summary() for m in pcfg.bank_b[:2]) or "(empty)"
+                selected = idx == self.current_pedal_idx
+                led = "●" if selected else "○"
+                a_sum = ", ".join(m.summary() for m in pcfg.bank_a[:2]) or "—"
+                if pcfg.working_mode in (0, 3):
+                    line2 = f"Action: {a_sum}"
+                    line3 = "(single bank)"
+                else:
+                    b_sum = ", ".join(m.summary() for m in pcfg.bank_b[:2]) or "—"
+                    line2 = f"A: {a_sum}"
+                    line3 = f"B: {b_sum}"
                 btn = self.pedal_buttons[idx]
-                btn.setText(f"Pedal {name}  [{working_mode_slug(pcfg.working_mode)}]\nA: {a_sum}\nB: {b_sum}")
-                btn.setProperty("selected", idx == self.current_pedal_idx)
+                btn.setText(f"{led}  PEDAL {name}   [{working_mode_slug(pcfg.working_mode)}]\n{line2}\n{line3}")
+                btn.setProperty("selected", selected)
                 btn.style().unpolish(btn)
                 btn.style().polish(btn)
 
@@ -1228,35 +1444,42 @@ class ChocolateMainWindow(QMainWindow):
             lbl_a, lbl_b = bank_labels_for_mode(pcfg.working_mode)
             self.bank_a_editor.setTitle(lbl_a)
             self.bank_b_editor.setTitle(lbl_b)
+            self.bank_a_editor.set_dimmed(False)
+            self.bank_b_editor.set_dimmed(pcfg.working_mode in (0, 3))
             self.bank_a_editor.set_messages(pcfg.bank_a)
             self.bank_b_editor.set_messages(pcfg.bank_b)
 
             # Expression codes table
             codes = self.config.interface.codes
-            self.codes_table.setRowCount(len(codes))
-            for i, c in enumerate(codes):
-                for col, val in enumerate((str(i + 1), str(c.channel), str(c.cc), str(c.loose), str(c.step_on))):
-                    item = QTableWidgetItem(val)
-                    item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-                    self.codes_table.setItem(i, col, item)
+            if not codes:
+                self.codes_table.setRowCount(0)
+                self.codes_stack.setCurrentWidget(self.codes_empty_lbl)
+            else:
+                self.codes_stack.setCurrentWidget(self.codes_table)
+                self.codes_table.setRowCount(len(codes))
+                for i, c in enumerate(codes):
+                    for col, val in enumerate((str(i + 1), str(c.channel), str(c.cc), str(c.loose), str(c.step_on))):
+                        item = QTableWidgetItem(val)
+                        item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                        self.codes_table.setItem(i, col, item)
+            self._update_code_buttons()
 
             # TOML & Diff previews
             self.toml_preview.setPlainText(config_to_toml(self.config))
+            changes = self._pending_changes()
             if self.connected and self.device_cfg is not None:
-                changes = diff_configs(self.device_cfg, self.config)
                 if changes:
                     self.diff_preview.setPlainText("\n".join(f"• {c}" for c in changes))
-                    self.mod_badge.setText("● Unsaved Changes")
                 else:
                     self.diff_preview.setPlainText("No pending changes. Editor matches connected pedal.")
-                    self.mod_badge.setText("")
             else:
                 self.diff_preview.setPlainText("Offline mode — connect your pedal via USB to compare & write.")
-                self.mod_badge.setText("")
 
             self.write_btn.setEnabled(self.connected)
-            self.backup_btn.setEnabled(self.connected)
-            self.restore_btn.setEnabled(self.connected)
+            self.act_backup.setEnabled(self.connected)
+            self.act_restore.setEnabled(self.connected)
+            self._update_status_badges()
+            self._update_undo_buttons()
         finally:
             self._updating_ui = False
 
@@ -1266,11 +1489,33 @@ class ChocolateMainWindow(QMainWindow):
         self.current_pedal_idx = idx
         self._sync_ui_from_config()
 
+    def _switch_to_advanced_mode(self) -> None:
+        self._push_undo("Switch to Advanced Custom Mode")
+        self.config.global_mode = self.config.model.mode_advanced
+        self._sync_ui_from_config()
+        self.statusBar().showMessage("Global Mode switched to Advanced Custom Mode.")
+
+    def _copy_current_pedal(self) -> None:
+        pcfg = self.config.pedals.get((self.current_group, self.current_pedal_idx), PedalConfig())
+        self._copied_pedal = copy.deepcopy(pcfg)
+        self.paste_pedal_btn.setEnabled(True)
+        self.statusBar().showMessage(f"Copied Pedal {PEDALS[self.current_pedal_idx]}.")
+
+    def _paste_into_current_pedal(self) -> None:
+        if self._copied_pedal is None:
+            return
+        name = PEDALS[self.current_pedal_idx]
+        self._push_undo(f"Paste into Pedal {name}")
+        self.config.pedals[(self.current_group, self.current_pedal_idx)] = copy.deepcopy(self._copied_pedal)
+        self._sync_ui_from_config()
+        self.statusBar().showMessage(f"Pasted configuration into Pedal {name}.")
+
     def _on_model_changed(self) -> None:
         if self._updating_ui or self.connected:
             return
         key = self.model_combo.currentData()
         if key in MODELS_BY_KEY and key != self.config.model_key:
+            self._push_undo(f"Switch model to {key}")
             self.config = DeviceConfig.default_for_model(MODELS_BY_KEY[key])
             self.current_group = 1
             self.current_pedal_idx = 0
@@ -1285,16 +1530,27 @@ class ChocolateMainWindow(QMainWindow):
     def _on_wm_changed(self) -> None:
         if self._updating_ui:
             return
+        name = PEDALS[self.current_pedal_idx]
+        self._push_undo(f"Change Pedal {name} mode")
         pcfg = self.config.pedals.setdefault((self.current_group, self.current_pedal_idx), PedalConfig())
         pcfg.working_mode = int(self.wm_combo.currentData())
         self._sync_ui_from_config()
 
+    def _on_desc_committed(self) -> None:
+        if self._updating_ui:
+            return
+        new_desc = self.desc_edit.text().strip()
+        if new_desc != self.config.description:
+            self._push_undo("Edit profile notes")
+            self.config.description = new_desc
+            self._sync_ui_from_config()
+
     def _on_global_changed(self) -> None:
         if self._updating_ui:
             return
+        self._push_undo("Edit global settings")
         if self.global_mode_combo.currentData() is not None:
             self.config.global_mode = int(self.global_mode_combo.currentData())
-        self.config.description = self.desc_edit.text().strip()
         if self.interface_combo.currentData() is not None:
             self.config.interface.interface_type = int(self.interface_combo.currentData())
         if self.config.model.groups > 1:
@@ -1314,12 +1570,20 @@ class ChocolateMainWindow(QMainWindow):
     def _on_config_edited(self) -> None:
         self._sync_ui_from_config()
 
+    def _update_code_buttons(self) -> None:
+        row = self.codes_table.currentRow()
+        has_sel = 0 <= row < len(self.config.interface.codes)
+        self.add_code_btn.setEnabled(len(self.config.interface.codes) < SLOTS)
+        self.edit_code_btn.setEnabled(has_sel)
+        self.del_code_btn.setEnabled(has_sel)
+
     def _add_code(self) -> None:
         if len(self.config.interface.codes) >= SLOTS:
             QMessageBox.warning(self, "Full", f"Maximum {SLOTS} expression codes allowed.")
             return
         dlg = ExpressionCodeDialog(self)
         if dlg.exec() == QDialog.DialogCode.Accepted:
+            self._push_undo("Add expression code")
             self.config.interface.codes.append(dlg.get_code())
             self._sync_ui_from_config()
 
@@ -1329,6 +1593,7 @@ class ChocolateMainWindow(QMainWindow):
             return
         dlg = ExpressionCodeDialog(self, existing=self.config.interface.codes[row])
         if dlg.exec() == QDialog.DialogCode.Accepted:
+            self._push_undo(f"Edit expression code #{row + 1}")
             self.config.interface.codes[row] = dlg.get_code()
             self._sync_ui_from_config()
 
@@ -1336,17 +1601,32 @@ class ChocolateMainWindow(QMainWindow):
         row = self.codes_table.currentRow()
         if row < 0 or row >= len(self.config.interface.codes):
             return
+        self._push_undo(f"Remove expression code #{row + 1}")
         self.config.interface.codes.pop(row)
         self._sync_ui_from_config()
+
+    def _copy_toml(self) -> None:
+        cb = QApplication.clipboard()
+        if cb is not None:
+            cb.setText(self.toml_preview.toPlainText())
+            self.statusBar().showMessage("Copied TOML profile to clipboard.")
 
     # ------------------------------------------------------------------ Profiles
 
     def _refresh_profile_list(self) -> None:
+        self._all_profiles = self.store.list_profiles()
+        self._apply_profile_filter(self.profile_filter.text())
+
+    def _apply_profile_filter(self, query: str) -> None:
+        needle = query.strip().lower()
         self.profile_list.clear()
-        for info in self.store.list_profiles():
+        for info in self._all_profiles:
+            haystack = f"{info.name} {info.model_key} {info.description}".lower()
+            if needle and needle not in haystack:
+                continue
             label = f"{info.name}  [{info.model_key}]"
             if info.description:
-                label += f"\n  {info.description}"
+                label += f"\n{info.description}"
             item = QListWidgetItem(label)
             item.setData(Qt.ItemDataRole.UserRole, info.name)
             self.profile_list.addItem(item)
@@ -1367,6 +1647,7 @@ class ChocolateMainWindow(QMainWindow):
                 expected_model=self.config.model if self.connected else None,
                 base_config=self.device_cfg,
             )
+            self._push_undo(f"Load profile '{name}'")
             self.config = loaded
             self.current_group = self.config.current_group or 1
             self._sync_ui_from_config()
@@ -1389,17 +1670,37 @@ class ChocolateMainWindow(QMainWindow):
             QMessageBox.warning(self, "Save Failed", str(exc))
 
     def _new_empty_config(self) -> None:
+        self._push_undo("New blank template")
         self.config = DeviceConfig.default_for_model(self.config.model)
         self.current_group = 1
         self.current_pedal_idx = 0
         self._sync_ui_from_config()
         self.statusBar().showMessage("Reset editor to blank template (pedal untouched until written).")
 
+    def _duplicate_selected_profile(self) -> None:
+        name = self._selected_profile_name()
+        if not name:
+            return
+        new_name, ok = QInputDialog.getText(
+            self, "Duplicate Profile", f"New name for copy of '{name}':", text=f"{name}-copy"
+        )
+        if not ok or not new_name.strip():
+            return
+        try:
+            cfg = self.store.load_profile(name)
+            self.store.save_profile(new_name.strip(), cfg, overwrite=False)
+            self._refresh_profile_list()
+            self.statusBar().showMessage(f"Duplicated '{name}' -> '{new_name.strip()}'.")
+        except ChocolateError as exc:
+            QMessageBox.warning(self, "Duplicate Failed", str(exc))
+
     def _rename_selected_profile(self) -> None:
         old_name = self._selected_profile_name()
         if not old_name:
             return
-        new_name, ok = QInputDialog.getText(self, "Rename Profile", f"New name for '{old_name}':", text=old_name)
+        new_name, ok = QInputDialog.getText(
+            self, "Rename Profile", f"New name for '{old_name}':", text=old_name
+        )
         if not ok or not new_name.strip() or new_name.strip() == old_name:
             return
         try:
@@ -1414,8 +1715,11 @@ class ChocolateMainWindow(QMainWindow):
         if not name:
             return
         reply = QMessageBox.question(
-            self, "Delete Profile", f"Delete profile '{name}'?",
+            self,
+            "Delete Profile",
+            f"Permanently delete profile '{name}'?",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
         )
         if reply == QMessageBox.StandardButton.Yes:
             self.store.delete_profile(name)
@@ -1432,6 +1736,7 @@ class ChocolateMainWindow(QMainWindow):
                 expected_model=self.config.model if self.connected else None,
                 base_config=self.device_cfg,
             )
+            self._push_undo(f"Import {Path(path).name}")
             self.config = loaded
             self._sync_ui_from_config()
             self.statusBar().showMessage(f"Imported {path} into editor.")
@@ -1446,33 +1751,13 @@ class ChocolateMainWindow(QMainWindow):
         self.statusBar().showMessage(f"Exported TOML to {path}.")
 
 
-def _apply_dark_theme(app: QApplication) -> None:
-    app.setStyle("Fusion")
-    pal = QPalette()
-    pal.setColor(QPalette.ColorRole.Window, QColor("#16181d"))
-    pal.setColor(QPalette.ColorRole.WindowText, QColor("#e5e7eb"))
-    pal.setColor(QPalette.ColorRole.Base, QColor("#121419"))
-    pal.setColor(QPalette.ColorRole.AlternateBase, QColor("#1d2027"))
-    pal.setColor(QPalette.ColorRole.ToolTipBase, QColor("#1a1d24"))
-    pal.setColor(QPalette.ColorRole.ToolTipText, QColor("#f3f4f6"))
-    pal.setColor(QPalette.ColorRole.Text, QColor("#f3f4f6"))
-    pal.setColor(QPalette.ColorRole.Button, QColor("#272b35"))
-    pal.setColor(QPalette.ColorRole.ButtonText, QColor("#f3f4f6"))
-    pal.setColor(QPalette.ColorRole.BrightText, QColor("#ffffff"))
-    pal.setColor(QPalette.ColorRole.Highlight, QColor("#2563eb"))
-    pal.setColor(QPalette.ColorRole.HighlightedText, QColor("#ffffff"))
-    pal.setColor(QPalette.ColorRole.PlaceholderText, QColor("#6b7280"))
-    app.setPalette(pal)
-    app.setStyleSheet(DARK_STYLESHEET)
-
-
 def run_gui(
     store: ProfileStore | None = None,
     device_path: str | None = None,
     offline: bool = False,
 ) -> int:
     app = QApplication.instance() or QApplication(sys.argv)
-    _apply_dark_theme(app)
+    apply_theme(app, "dark")
     win = ChocolateMainWindow(
         store=store or ProfileStore(),
         device_path=device_path,
