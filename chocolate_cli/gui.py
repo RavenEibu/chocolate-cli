@@ -12,7 +12,7 @@ from pathlib import Path
 
 try:
     from PyQt6.QtCore import Qt, QThread, pyqtSignal
-    from PyQt6.QtGui import QFont
+    from PyQt6.QtGui import QColor, QFont, QPalette
     from PyQt6.QtWidgets import (
         QApplication,
         QCheckBox,
@@ -165,6 +165,77 @@ QListWidget, QTableWidget, QPlainTextEdit, QLineEdit, QComboBox, QSpinBox {
     padding: 4px 6px;
     color: #f3f4f6;
     selection-background-color: #2563eb;
+    selection-color: #ffffff;
+}
+QComboBox::drop-down {
+    border: none;
+    width: 24px;
+}
+QComboBox QAbstractItemView {
+    background-color: #1a1d24;
+    color: #f3f4f6;
+    border: 1px solid #374151;
+    selection-background-color: #2563eb;
+    selection-color: #ffffff;
+    outline: 0;
+}
+QComboBox QAbstractItemView::item {
+    min-height: 26px;
+    padding: 4px 8px;
+    background-color: #1a1d24;
+    color: #f3f4f6;
+}
+QComboBox QAbstractItemView::item:selected,
+QComboBox QAbstractItemView::item:hover {
+    background-color: #2563eb;
+    color: #ffffff;
+}
+QMenu, QToolTip {
+    background-color: #1a1d24;
+    color: #f3f4f6;
+    border: 1px solid #374151;
+}
+QCheckBox {
+    spacing: 8px;
+    color: #e5e7eb;
+}
+QCheckBox::indicator {
+    width: 16px;
+    height: 16px;
+    border-radius: 4px;
+    border: 1px solid #4b5563;
+    background-color: #121419;
+}
+QCheckBox::indicator:hover {
+    border-color: #60a5fa;
+}
+QCheckBox::indicator:checked {
+    background-color: #2563eb;
+    border-color: #3b82f6;
+}
+QScrollBar:vertical, QScrollBar:horizontal {
+    background-color: #121419;
+    border: none;
+    width: 10px;
+    height: 10px;
+    margin: 0;
+}
+QScrollBar::handle:vertical, QScrollBar::handle:horizontal {
+    background-color: #374151;
+    border-radius: 5px;
+    min-height: 24px;
+    min-width: 24px;
+}
+QScrollBar::handle:vertical:hover, QScrollBar::handle:horizontal:hover {
+    background-color: #4b5563;
+}
+QScrollBar::add-line, QScrollBar::sub-line {
+    width: 0;
+    height: 0;
+    background: none;
+}
+QScrollBar::add-page, QScrollBar::sub-page {
+    background: none;
 }
 QHeaderView::section {
     background-color: #222630;
@@ -660,6 +731,8 @@ class ChocolateMainWindow(QMainWindow):
         prof_panel = QGroupBox("Profiles")
         prof_layout = QVBoxLayout(prof_panel)
         self.profile_list = QListWidget()
+        self.profile_list.setWordWrap(True)
+        self.profile_list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.profile_list.itemDoubleClicked.connect(self._load_selected_profile)
         prof_layout.addWidget(self.profile_list, 1)
 
@@ -765,7 +838,7 @@ class ChocolateMainWindow(QMainWindow):
         global_tab = QWidget()
         gt_layout = QVBoxLayout(global_tab)
 
-        g_box = QGroupBox("Device & Global Settings")
+        g_box = QGroupBox("Device && Global Settings")
         g_form = QFormLayout(g_box)
         self.global_mode_combo = QComboBox()
         self.desc_edit = QLineEdit()
@@ -1373,13 +1446,33 @@ class ChocolateMainWindow(QMainWindow):
         self.statusBar().showMessage(f"Exported TOML to {path}.")
 
 
+def _apply_dark_theme(app: QApplication) -> None:
+    app.setStyle("Fusion")
+    pal = QPalette()
+    pal.setColor(QPalette.ColorRole.Window, QColor("#16181d"))
+    pal.setColor(QPalette.ColorRole.WindowText, QColor("#e5e7eb"))
+    pal.setColor(QPalette.ColorRole.Base, QColor("#121419"))
+    pal.setColor(QPalette.ColorRole.AlternateBase, QColor("#1d2027"))
+    pal.setColor(QPalette.ColorRole.ToolTipBase, QColor("#1a1d24"))
+    pal.setColor(QPalette.ColorRole.ToolTipText, QColor("#f3f4f6"))
+    pal.setColor(QPalette.ColorRole.Text, QColor("#f3f4f6"))
+    pal.setColor(QPalette.ColorRole.Button, QColor("#272b35"))
+    pal.setColor(QPalette.ColorRole.ButtonText, QColor("#f3f4f6"))
+    pal.setColor(QPalette.ColorRole.BrightText, QColor("#ffffff"))
+    pal.setColor(QPalette.ColorRole.Highlight, QColor("#2563eb"))
+    pal.setColor(QPalette.ColorRole.HighlightedText, QColor("#ffffff"))
+    pal.setColor(QPalette.ColorRole.PlaceholderText, QColor("#6b7280"))
+    app.setPalette(pal)
+    app.setStyleSheet(DARK_STYLESHEET)
+
+
 def run_gui(
     store: ProfileStore | None = None,
     device_path: str | None = None,
     offline: bool = False,
 ) -> int:
     app = QApplication.instance() or QApplication(sys.argv)
-    app.setStyleSheet(DARK_STYLESHEET)
+    _apply_dark_theme(app)
     win = ChocolateMainWindow(
         store=store or ProfileStore(),
         device_path=device_path,
