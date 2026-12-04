@@ -1,3 +1,9 @@
-captures/
 __pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.venv/
 backups/
+*.bin
+.pytest_cache/

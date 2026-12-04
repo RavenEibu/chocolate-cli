@@ -1,0 +1,30 @@
+# M-VAVE Chocolate example: Short Press = PC presets, Long Press = CC toggles
+model = "chocolate"
+global_mode = "advanced-custom"
+description = "4 presets (short) + 4 stomp toggles (long)"
+
+[interface]
+type = "expression"
+codes = [
+  { cc = 7, loose = 0, step_on = 127 },
+]
+
+[A]
+mode = "short-long"
+bank_a = [{ pc = 0 }]
+bank_b = [{ cc = 20, value = 127 }]
+
+[B]
+mode = "short-long"
+bank_a = [{ pc = 1 }]
+bank_b = [{ cc = 21, value = 127 }]
+
+[C]
+mode = "short-long"
+bank_a = [{ pc = 2 }]
+bank_b = [{ cc = 22, value = 127 }]
+
+[D]
+mode = "short-long"
+bank_a = [{ pc = 3 }]
+bank_b = [{ cc = 23, value = 127 }]

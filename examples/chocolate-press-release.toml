@@ -1,0 +1,44 @@
+# M-VAVE Chocolate example: Press/Release on A-C + Short/Long on D
+model = "chocolate"
+global_mode = "advanced-custom"
+description = "Momentary CC on A-C, tuner & mode toggle on D"
+
+[interface]
+type = "trs-midi"
+codes = []
+
+[A]
+mode = "press-release"
+bank_a = [
+  { cc = 50, value = 127 },
+]
+bank_b = [
+  { cc = 50, value = 0 },
+]
+
+[B]
+mode = "press-release"
+bank_a = [
+  { cc = 51, value = 127 },
+]
+bank_b = [
+  { cc = 51, value = 0 },
+]
+
+[C]
+mode = "press-release"
+bank_a = [
+  { cc = 52, value = 127 },
+]
+bank_b = [
+  { cc = 52, value = 0 },
+]
+
+[D]
+mode = "short-long"
+bank_a = [
+  { cc = 52, value = 127 },
+]
+bank_b = [
+  { cc = 50, value = 127 },
+]

@@ -1,0 +1,53 @@
+# M-VAVE Chocolate Plus example: 2 active groups
+model = "plus"
+global_mode = "advanced-custom"
+description = "Two-group live setup for Chocolate Plus"
+groups = 2
+current_group = 1
+
+[interface]
+type = "expression"
+polarity_reversal = false
+codes = [
+  { cc = 11, loose = 0, step_on = 127 },
+]
+
+[group1.A]
+mode = "short-long"
+bank_a = [{ pc = 0 }]
+bank_b = [{ cc = 40, value = 127 }]
+
+[group1.B]
+mode = "short-long"
+bank_a = [{ pc = 1 }]
+bank_b = [{ cc = 41, value = 127 }]
+
+[group1.C]
+mode = "short-long"
+bank_a = [{ pc = 2 }]
+bank_b = [{ cc = 42, value = 127 }]
+
+[group1.D]
+mode = "short-long"
+bank_a = [{ pc = 3 }]
+bank_b = [{ cc = 43, value = 127 }]
+
+[group2.A]
+mode = "step-switch"
+bank_a = [{ cc = 60, value = 127 }]
+bank_b = [{ cc = 60, value = 0 }]
+
+[group2.B]
+mode = "step-switch"
+bank_a = [{ cc = 61, value = 127 }]
+bank_b = [{ cc = 61, value = 0 }]
+
+[group2.C]
+mode = "single-step"
+bank_a = [{ pc = 10, ch = 2 }]
+bank_b = []
+
+[group2.D]
+mode = "press-release"
+bank_a = [{ note_on = 60, velocity = 127 }]
+bank_b = [{ note_off = 60, velocity = 0 }]
